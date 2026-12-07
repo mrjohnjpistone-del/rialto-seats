@@ -230,5 +230,6 @@ function startHost() {
     } catch (e) { if (!res.headersSent) json(res, 400, { error: 'Bad request.' }); }
   });
   server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? 'Rialto Seats is already running on this laptop.' : e.message); process.exit(e.code === 'EADDRINUSE' ? 3 : 1); });
+  if (process.env.OPEN) server.once('listening', () => require('child_process').spawn('explorer.exe', ['http://localhost:' + PORT + '/start?k=' + A().boot], { stdio: 'ignore' }).on('error', () => {}));
   server.listen(PORT, '0.0.0.0', () => console.log('\n  RIALTO SEATS IS RUNNING. Leave this window open during the show.\n\n  Other devices on the theater Wi-Fi:\n' + addrs().map((a) => '     http://' + a + ':' + PORT).join('\n') + '\n'));
 }

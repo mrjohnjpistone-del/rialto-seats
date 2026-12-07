@@ -1,0 +1,26 @@
+RIALTO WALK-IN SEATS
+
+BEFORE THE SHOW (theater laptop, plugged in, on the theater Wi-Fi)
+ 1. Double-click START RIALTO SEATS. Leave the black window open.
+ 2. On the Manager page, add tonight's show from the ticket site.
+    Do this before online sales close so the online seats copy over.
+ 3. Print the lobby sign and post it.
+ 4. On each seller's device and the kiosk, scan the code under
+    "Connect the other devices" and type the seller code.
+ 5. When online sales have closed, press Start walk-in picking.
+
+SELLING
+ - Customer has a pickup number: find it, take payment, tap Paid.
+ - Customer has no phone: tap their seats, take payment, tap Paid.
+ - Wrong seat: tap the red seat, then Move seats or Undo sale.
+
+IF THE INTERNET GOES OUT
+ Keep selling. The kiosk and sellers still work. Phones come back
+ by themselves. If someone shows an online ticket for a seat that
+ looks open, tap it and press Mark sold online.
+
+IF THE LAPTOP RESTARTS
+ Double-click START RIALTO SEATS again. Every sale is still there.
+
+TO PRACTICE
+ On the Manager page press Start a practice show.
