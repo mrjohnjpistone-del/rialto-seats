@@ -164,6 +164,7 @@ function startHost() {
     delShow: [3, (b) => { const s = eng.s.shows[b.id]; if (!s || !s.practice) throw new Refuse('Only practice shows can be deleted.'); delete eng.s.shows[b.id]; if (eng.s.current === b.id) eng.s.current = null; }],
     open: [3, (b) => { eng.need().open = Boolean(b.on); log((b.on ? 'OPENED ' : 'CLOSED ') + eng.show.title + ' ' + eng.show.when); }],
     phone: [3, (b) => { eng.need().phone = Boolean(b.on); }],
+    balcony: [3, (b) => { eng.setBalcony(b.on); log('BALCONY ' + (b.on ? 'opened' : 'closed')); }],
     newQr: [3, () => { eng.need().token = crypto.randomBytes(6).toString('hex'); }],
     newCode: [3, (b) => { if (b.which !== 'seller' && b.which !== 'manager') throw new Refuse('?'); A()[b.which] = pin(); }],
   };
@@ -223,7 +224,7 @@ function startHost() {
           const rows = LAY.map((s) => { const o = own.get(s.id); return o && o.status === 'sold' ? [s.id, 'Walk-in', o.no, o.by] : on.has(s.id) ? [s.id, 'Online', '', ''] : bl.has(s.id) ? [s.id, 'Blocked', '', ''] : null; }).filter(Boolean);
           const n = (k) => rows.filter((r) => r[1] === k).length;
           if (p === '/sold.csv') return send(res, 200, 'Seat,Type,Pickup number,Sold by\r\n' + rows.map((r) => r.map((x) => '"' + String(x || '').replace(/"/g, '""').replace(/^[=+@-]/, "'$&") + '"').join(',')).join('\r\n'), 'text/csv', { 'content-disposition': 'attachment; filename="rialto-seats.csv"' });
-          return send(res, 200, `<!doctype html><title>Seats sold</title>${STYLE}<button onclick="print()">Print</button><h1>${esc(sh.title)}</h1>${esc(sh.when)}<p><b>${n('Walk-in')}</b> walk-in, <b>${n('Online')}</b> online, <b>${n('Blocked')}</b> blocked, <b>${ids.length - rows.length}</b> open</p><table><tr><th>Seat<th>Type<th>Pickup number<th>Sold by</tr>${rows.map((r) => '<tr>' + r.map((x) => '<td>' + esc(x)).join('') + '</tr>').join('')}</table>`);
+          return send(res, 200, `<!doctype html><title>Seats sold</title>${STYLE}<button onclick="print()">Print</button><h1>${esc(sh.title)}</h1>${esc(sh.when)}<p><b>${n('Walk-in')}</b> walk-in, <b>${n('Online')}</b> online, <b>${n('Blocked')}</b> blocked, <b>${[...eng.map()].filter((x) => x === '.').length}</b> open${eng.s.balcony === true ? '' : ' (balcony closed)'}</p><table><tr><th>Seat<th>Type<th>Pickup number<th>Sold by</tr>${rows.map((r) => '<tr>' + r.map((x) => '<td>' + esc(x)).join('') + '</tr>').join('')}</table>`);
         }
       }
       return staticFile(res, p);

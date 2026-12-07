@@ -8,6 +8,7 @@
     $('title').textContent = s ? (s.practice ? 'Practice: ' : '') + s.title : 'Pick a show to begin'; $('when').textContent = s ? s.when : '';
     $('nums').innerHTML = s ? [['Open', n('.')], ['Walk-in', n('s')], ['Online', n('o')], ['On hold', n('h')], ['Blocked', n('b')]].map((x) => `<div><b>${x[1]}</b>${x[0]}</div>`).join('') : '';
     $('open').hidden = !s; $('open').textContent = s && s.open ? 'Stop walk-in picking' : 'Start walk-in picking'; $('open').className = 'big ' + (s && s.open ? 'line' : 'ok');
+    $('balc').textContent = d.balcony ? 'Close the balcony' : 'Open the balcony'; $('balcst').textContent = d.balcony ? 'Balcony is OPEN for seating' : 'Balcony is CLOSED'; $('balcst').className = 'status ' + (d.balcony ? 'good' : 'bad');
     $('shows').innerHTML = (s ? '' : '<option value="">No show yet</option>') + (d.shows || []).map((x) => `<option value="${x.id}" ${s && x.id === s.id ? 'selected' : ''}>${esc((x.practice ? 'Practice: ' : '') + x.title + (x.when ? ', ' + x.when : ''))}</option>`).join('');
     $('del').hidden = !s || !s.practice;
     const t = st.syncedAt && new Date(st.syncedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -24,6 +25,7 @@
     $('far').hidden = !x.view; $('far').href = x.view;
   }
   $('open').onclick = () => op({ op: 'open', on: !d.show.open });
+  $('balc').onclick = () => confirm(d.balcony ? 'Close the balcony? No one will be able to pick seats up there.' : 'Open the balcony? Customers will be able to pick seats up there.') && op({ op: 'balcony', on: !d.balcony });
   $('phone').onclick = () => op({ op: 'phone', on: !d.show.phone });
   $('newqr').onclick = () => { if (confirm('The sign already posted will stop working, and you will need to print a new one. Continue?')) op({ op: 'newQr' }); };
   $('shows').onchange = (e) => e.target.value && op({ op: 'pickShow', id: e.target.value });

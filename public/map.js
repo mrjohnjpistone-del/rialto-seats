@@ -2,7 +2,7 @@
 (function () {
   const NS = 'http://www.w3.org/2000/svg';
   const el = (t, a, kids) => { const n = document.createElementNS(NS, t); for (const k in a) n.setAttribute(k, a[k]); (kids || []).forEach((c) => n.append(c)); return n; };
-  const WORD = { '.': 'open', h: 'on hold', s: 'taken', o: 'taken', b: 'not for sale' };
+  const WORD = { '.': 'open', h: 'on hold', s: 'taken', o: 'taken', b: 'not for sale', c: 'balcony closed' };
   const VIEWS = {
     O: { A: [0, 0, 540, 352], L: [0, 0, 160, 352], C: [148, 0, 232, 352], R: [384, 0, 156, 352] },
     B: { A: [0, 0, 560, 218], L: [0, 0, 160, 218], C: [142, 0, 240, 218], R: [402, 0, 158, 218] },
@@ -42,7 +42,7 @@
       update(map, mine, mark) {
         for (const id in nodes) {
           const n = nodes[id], me = mine && mine.has(id);
-          const st = me ? 'mine' : { '.': 'open', h: 'hold', s: 'taken', o: 'online', b: 'block' }[map[n.i]];
+          const st = me ? 'mine' : { '.': 'open', h: 'hold', s: 'taken', o: 'online', b: 'block', c: 'closed' }[map[n.i]];
           const key = st + (mark && mark.has(id) ? '!' : '');
           if (key === n.was) continue; n.was = key;
           n.g.dataset.st = st; n.g.classList.toggle('mark', key.endsWith('!'));

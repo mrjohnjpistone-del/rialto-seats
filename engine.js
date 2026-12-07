@@ -2,7 +2,8 @@
 // (kiosk, box office, concessions, phones) asks it for seats. Each operation runs to
 // completion before the next one starts, so a seat can only ever go to one person.
 const crypto = require('crypto');
-const { ids } = require('./public/layout.js');
+const { ids, seats } = require('./public/layout.js');
+const BALCONY = new Set(seats.filter((s) => s.floor === 'B').map((s) => s.id));
 
 const SEATS = new Set(ids);
 const DRAFT_MS = 2 * 60e3;      // seats tapped but not confirmed
@@ -46,13 +47,14 @@ class Engine {
     sh.reopened.forEach((x) => set.delete(x));
     return set;
   }
-  // . open   h held   s sold here   o sold online   b blocked
+  // . open   h held   s sold here   o sold online   b blocked   c balcony closed
   map() {
     const sh = this.show; if (!sh) return '.'.repeat(ids.length);
+    const up = this.s.balcony === true;
     const own = this.owners(sh), on = this.onlineSet(sh), bl = new Set(sh.blocked);
     return ids.map((x) => {
       const o = own.get(x);
-      return o ? (o.status === 'sold' ? 's' : 'h') : on.has(x) ? 'o' : bl.has(x) ? 'b' : '.';
+      return o ? (o.status === 'sold' ? 's' : 'h') : on.has(x) ? 'o' : !up && BALCONY.has(x) ? 'c' : bl.has(x) ? 'b' : '.';
     }).join('');
   }
   isOpen(x) { return SEATS.has(x) && this.map()[ids.indexOf(x)] === '.'; }
@@ -67,6 +69,19 @@ class Engine {
   }
   draft(sid) { return Object.values(this.need().orders).find((o) => o.sid === sid && o.status === 'draft'); }
   order(id) { return this.need().orders[id] || refuse('That order is gone.'); }
+
+  // The balcony is closed unless a manager has opened it. It stays that way from show to show.
+  setBalcony(on) {
+    this.s.balcony = Boolean(on);
+    if (on) return;
+    for (const sh of Object.values(this.s.shows)) for (const o of Object.values(sh.orders))
+      if (o.status === 'draft') { o.seats = o.seats.filter((x) => !BALCONY.has(x)); if (!o.seats.length) delete sh.orders[o.id]; }
+  }
+  upstairs() {
+    const sh = this.show; if (!sh || this.s.balcony === true) return [];
+    const own = this.owners();
+    return [...new Set([...own.keys(), ...this.onlineSet()])].filter((x) => BALCONY.has(x));
+  }
 
   // ── picking ─────────────────────────────────────────────
   want(sid, seat, on, src) {
@@ -114,7 +129,7 @@ class Engine {
     if (o.status === 'sold') return o;
     if (o.status === 'expired' || o.status === 'released') {
       const gone = o.seats.filter((x) => !this.isOpen(x));
-      if (gone.length) refuse('Too late: ' + gone.join(', ') + ' has been taken. Please pick new seats.');
+      if (gone.length) refuse('Too late: ' + gone.join(', ') + ' is no longer open. Please pick new seats.');
     } else if (o.status !== 'held') refuse('That order is not ready to pay.');
     o.status = 'sold'; o.by = by; o.paidAt = this.now(); delete o.exp;
     return o;
@@ -183,7 +198,7 @@ class Engine {
   publicView() {
     const sh = this.show;
     return {
-      now: this.now(), map: this.map(),
+      now: this.now(), map: this.map(), balcony: this.s.balcony === true,
       show: sh && { id: sh.id, title: sh.title, when: sh.when, open: sh.open, phone: sh.phone, practice: sh.practice },
     };
   }
@@ -191,7 +206,7 @@ class Engine {
     const sh = this.show; if (!sh) return { orders: [], conflicts: [] };
     return {
       orders: Object.values(sh.orders).filter((o) => o.status !== 'draft').map(({ sid, ...o }) => o),
-      conflicts: this.conflicts(), syncedAt: sh.syncedAt, syncNote: sh.syncNote, arts: sh.arts, token: sh.token,
+      conflicts: this.conflicts(), upstairs: this.upstairs(), syncedAt: sh.syncedAt, syncNote: sh.syncNote, arts: sh.arts, token: sh.token,
     };
   }
   phonesView() {

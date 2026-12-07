@@ -36,15 +36,17 @@
     const mark = new Set(cur ? cur.seats : sel && sel.seat ? [sel.seat] : []);
     maps.O.update(d.map, mine, mark); maps.B.update(d.map, mine, mark);
     $('nopen').textContent = [...d.map].filter((x) => x === '.').length;
-    const c = (d.staff && d.staff.conflicts) || [];
+    const c = (d.staff && d.staff.conflicts) || [], up = (d.staff && d.staff.upstairs) || [];
+    $('Bh').textContent = d.balcony ? 'Balcony' : 'Balcony is closed'; $('B').hidden = !d.balcony && !up.length;
     $('warn').innerHTML = c.length ? `<div class="warn">Also sold online: ${c.map((x) => x.seat + ' (' + x.no + ')').join(', ')}. Please move that walk-in to another seat.</div>` : '';
+    if (up.length) $('warn').innerHTML += `<div class="warn">The balcony is closed, but these seats up there are taken: ${seatList(up)}. Please move them downstairs.</div>`;
 
     const m = moving && orders().find((o) => o.id === moving); if (moving && !m) moving = null;
     $('cart').hidden = !mine.size && !m;
     $('cart').innerHTML = m
       ? `<div class="no">Moving ${m.no}</div><div>From ${seatList(m.seats)}. Tap ${m.seats.length} new seat${m.seats.length > 1 ? 's' : ''}${mine.size ? ': <b>' + seatList([...mine]) + '</b>' : '.'}</div><div class="row">${mine.size === m.seats.length ? btn('moveTo', m.id, 'Move them', 'ok') : ''}${btn('stop', '', 'Cancel', 'line')}</div>`
       : `<div class="top"><span class="no">${mine.size} seat${mine.size === 1 ? '' : 's'}</span><span data-exp="${(d.me && d.me.exp) || 0}"></span></div><div class="s">${seatList([...mine])}</div><div class="row">${btn('sellNow', '', 'Paid', 'ok')}${btn('cancel', '', 'Clear', 'line')}</div><div class="row">${btn('markOnline', '', 'Mark sold online', 'line')}${mgr ? btn('block', '', 'Block', 'line') : ''}</div>`;
-    $('picked').innerHTML = cur ? card(cur, true) : sel && sel.seat ? `<div class="card hot"><div class="no">${sel.seat}</div><div>${sel.st === 'online' ? 'Sold online.' : sel.st === 'block' ? 'Blocked.' : 'Someone is picking this seat right now.'}</div><div class="row">${sel.st === 'online' || sel.st === 'block' ? btn('reopen', sel.seat, 'Put back on sale') : ''}${btn('unsel', '', 'Close', 'line')}</div></div>` : '';
+    $('picked').innerHTML = cur ? card(cur, true) : sel && sel.seat ? `<div class="card hot"><div class="no">${sel.seat}</div><div>${sel.st === 'online' ? 'Sold online.' : sel.st === 'block' ? 'Blocked.' : sel.st === 'closed' ? 'The balcony is closed.' : 'Someone is picking this seat right now.'}</div><div class="row">${sel.st === 'online' || sel.st === 'block' ? btn('reopen', sel.seat, 'Put back on sale') : ''}${btn('unsel', '', 'Close', 'line')}</div></div>` : '';
     const f = $('find').value.replace(/\D/g, ''), hit = (o) => !f || o.no === 'R-' + f;
     const held = orders().filter((o) => o.status === 'held' && hit(o)).sort((a, b) => a.exp - b.exp);
     const late = f ? orders().filter((o) => (o.status === 'expired' || o.status === 'sold') && hit(o)) : [];

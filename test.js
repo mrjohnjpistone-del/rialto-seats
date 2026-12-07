@@ -6,7 +6,10 @@ const nap = (ms) => new Promise((r) => setTimeout(r, ms)), sid = () => require('
 const throws = (f) => { try { f(); return false; } catch { return true; } };
 
 function engine() {
-  let now = 1e6; const e = new Engine(null, () => now); e.addShow({ title: 'T' }); t('388 seats', e.map().length === 388);
+  let now = 1e6; const e = new Engine(null, () => now); e.addShow({ title: 'T' }); t('388 seats', e.map().length === 388); e.show.open = true;
+  t('balcony starts closed', e.map().split('.').length - 1 === 255 && throws(() => e.want('a', 'AA1', true, 'phone')) && throws(() => e.want('a', 'AA1', true, 'staff')));
+  e.setBalcony(true); t('balcony opens', e.map() === '.'.repeat(388)); e.want('y', 'AA1', true, 'kiosk'); e.want('y', 'C7', true, 'kiosk'); e.want('w', 'AA2', true, 'kiosk'); const w = e.confirm('w');
+  e.setBalcony(false); t('closing drops half-picked balcony seats', e.me('y').seats.join() === 'C7'); t('closing flags taken balcony seats', e.upstairs().join() === 'AA2'); now += HOLD_MS + 1; e.tick(); t('no late balcony sale', throws(() => e.pay(w.id, 'x'))); e.addShow({ title: 'T' }); t('next show still closed', e.map().includes('c')); e.setBalcony(true);
   t('closed until opened', throws(() => e.want('a', 'C7', true, 'kiosk'))); e.show.open = true;
   e.want('a', 'C7', true, 'kiosk'); t('second person refused', throws(() => e.want('b', 'C7', true, 'phone')));
   const o = e.confirm('a'); t('pickup no', o.no === 'R-10'); t('confirm twice same', e.confirm('a').id === o.id); t('no second order while held', throws(() => e.want('a', 'C8', true, 'kiosk')));
@@ -44,7 +47,7 @@ function engine() {
   t('stranger refused', (await op({ op: 'want', sid: sid(), seat: 'C7', on: true })).code === 403); t('kiosk cannot sell', (await op({ op: 'sellNow', sid: sid() }, K)).code === 403); t('seller cannot manage', (await op({ op: 'open', on: true }, B)).code === 403); t('odd op', (await op({ op: 'constructor' }, M)).code === 403);
   t('forged cookie', (await op({ op: 'open' }, M.slice(0, -4) + '0000')).code === 403);
   for (const f of ['/data/seats.json', '/server.js', '/online.json', '/../server.js']) t('private ' + f, (await fetch(base + f)).status === 404 && (await fetch(rb + f)).status === 404);
-  await op({ op: 'addShow', title: 'Test <b>', when: 'now' }, M); await op({ op: 'open', on: true }, M);
+  await op({ op: 'addShow', title: 'Test <b>', when: 'now' }, M); await op({ op: 'open', on: true }, M); t('seller cannot open balcony', (await op({ op: 'balcony', on: true }, B)).code === 403); await op({ op: 'balcony', on: true }, M);
 
   // live lines
   async function listen(u, ck) { const seen = [], ac = new AbortController(); const x = await fetch(u, { signal: ac.signal, headers: { cookie: ck || '' } }); (async () => { let b = ''; try { for await (const c of x.body) { b += Buffer.from(c); let i; while ((i = b.indexOf('\n\n')) >= 0) { const e = b.slice(0, i); b = b.slice(i + 2); if (e.startsWith('data: ')) seen.push({ at: Date.now(), ...JSON.parse(e.slice(6)) }); } } } catch {} })(); return { seen, last: () => seen[seen.length - 1], stop: () => ac.abort() }; }

@@ -9,6 +9,9 @@ BEFORE THE SHOW (theater laptop, plugged in, on the theater Wi-Fi)
     "Connect the other devices" and type the seller code.
  5. When online sales have closed, press Start walk-in picking.
 
+BALCONY
+ The balcony is closed until a manager presses Open the balcony.
+
 SELLING
  - Customer has a pickup number: find it, take payment, tap Paid.
  - Customer has no phone: tap their seats, take payment, tap Paid.

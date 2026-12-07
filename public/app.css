@@ -35,9 +35,9 @@ h1,h2,h3{margin:0;line-height:1.1}
 .seat[data-st=mine] .body{fill:var(--mine);stroke:#0b1f5e;stroke-width:2}
 .seat[data-st=hold] .body{fill:var(--gold)}.seat[data-st=hold] text{fill:#3a2800}
 .seat[data-st=taken] .body,.seat[data-st=online] .body{fill:#c2424a}
-.seat[data-st=block] .body{fill:#a79b90}
-.seat[data-st=taken] .x,.seat[data-st=online] .x,.seat[data-st=block] .x{display:block}
-.seat[data-st=taken] text,.seat[data-st=online] text,.seat[data-st=block] text{display:none}
+.seat[data-st=block] .body,.seat[data-st=closed] .body{fill:#a79b90}
+.seat[data-st=taken] .x,.seat[data-st=online] .x,.seat[data-st=block] .x,.seat[data-st=closed] .x{display:block}
+.seat[data-st=taken] text,.seat[data-st=online] text,.seat[data-st=block] text,.seat[data-st=closed] text{display:none}
 .seat.mark .body{stroke:#000;stroke-width:2.6}
 .seat:focus-visible .body{stroke:#000;stroke-width:2.5}
 .key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;font-weight:600}

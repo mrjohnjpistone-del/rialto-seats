@@ -62,6 +62,8 @@
     if (d.ended) return full(msg('This code has expired', 'Please scan the one posted in the lobby.'), 'ended');
     if (!d.show) return full(msg('The Rialto', d.offline ? 'The box office is not online yet. Please check back or see a seller.' : 'No show is on sale right now.'), 'none' + !!d.offline);
     $('title').textContent = d.show.title; $('when').textContent = (d.show.practice ? 'PRACTICE. ' : '') + d.show.when;
+    $('floors').hidden = !d.balcony;
+    if (!d.balcony && floor === 'B') { floor = 'O'; frame(); }
     const me = d.me, mine = mineNow();
     maps.O.update(d.map, mine); maps.B.update(d.map, mine);
     if (look) {
