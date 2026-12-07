@@ -62,6 +62,8 @@ function engine() {
   t('seller sees waiting order', con.last().staff.orders.some((o) => o.no === pn.no && o.status === 'held')); t('no secret ids leak', !JSON.stringify(con.last().staff).includes(ps) && !JSON.stringify(ph.last()).includes('"sid"'));
   await op({ op: 'pay', id: pn.id }, C); await nap(400); t('phone told paid', ph.last().me.status === 'sold'); t('phone cannot use seller ops', (await pop({ op: 'pay', sid: ps, id: pn.id })).code === 400); t('old QR refused', (await call(rb + '/s/' + 'a'.repeat(12) + '/op', { op: 'want', sid: sid(), seat: 'D7', on: true })).code === 410);
 
+  const q = sid(); t('plain address opens the seats', (await (await fetch(rb + '/')).text()).includes('data-mode="phone"') && (await call(rb + '/op', { op: 'want', sid: q, seat: 'E7', on: true })).me.seats[0] === 'E7'); await call(rb + '/op', { op: 'cancel', sid: q }); t('old link forwards', (await fetch(rb + '/s/' + 'a'.repeat(12))).url === rb + '/');
+
   // 60 people grab the same seat from four kinds of device, then everyone fights over the house
   let res = await Promise.all(Array.from({ length: 60 }, (_, i) => i % 3 ? op({ op: 'want', sid: sid(), seat: 'H10', on: true }, [M, B, C, K][i % 4]) : pop({ op: 'want', sid: sid(), seat: 'H10', on: true })));
   t('60 at once, exactly one wins', res.filter((x) => x.me && !x.error && x.me.seats.includes('H10')).length === 1);

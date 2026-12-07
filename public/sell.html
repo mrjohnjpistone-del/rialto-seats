@@ -1,9 +1,10 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sell seats | The Rialto</title><link rel="stylesheet" href="/app.css"></head>
 <body data-role="{{ROLE}}">
 <div id="lost" role="alert" hidden>NOT CONNECTED. Do not sell from this screen until this goes away.</div>
-<div class="sell">
-  <header class="bar"><a href="/manage" id="mgr" class="back" hidden>&#9664; Back to Manager</a><img src="/logo.png" alt="Rialto"><div class="grow"><h1 class="deco" id="title">The Rialto</h1><div class="sub"><b>{{STATION}}</b> <span id="when"></span></div></div><a href="/login">Change station</a></header>
-  <main>
+<div class="sell" id="top">
+  <header class="bar"><img src="/logo.png" alt="Rialto"><div class="grow"><h1 class="deco" id="title">The Rialto</h1><div class="sub"><b>{{STATION}}</b> <span id="when"></span></div></div><a href="/login">Change station</a></header>
+  <!--M--><div class="strip"><div class="nums" id="nums"></div><div class="row"><button class="big ok" id="open"></button><button class="big" id="balc"></button><a class="btn" href="/print/list">Seat list</a><a class="btn" href="/sold.csv">Spreadsheet</a><a class="btn" href="#setup">Set up &#9660;</a></div><div class="status" id="balcst"></div></div><!--/M-->
+  <main id="seats">
     <section class="left">
       <div id="warn"></div>
       <div class="key"><span><i class="k-open"></i>Open <b id="nopen"></b></span><span><i class="k-mine"></i>Picking</span><span><i class="k-hold"></i>On hold</span><span><i class="k-taken">✕</i>Taken</span></div>
@@ -17,7 +18,17 @@
       <details><summary style="font-weight:700;cursor:pointer">Sold here (<span id="nsold">0</span>)</summary><div id="sold" style="display:flex;flex-direction:column;gap:10px;margin-top:10px"></div></details>
     </aside>
   </main>
+  <!--M--><section class="manage" id="setup"><div class="setuphead"><h2>Set up for tonight</h2><a class="btn toseats" href="#top">&#9650; Back to seats</a></div><div class="grid">
+  <section class="panel"><h2>1. Pick the show</h2><select id="shows" aria-label="Tonight's show"></select>
+    <button id="addfind">Add a show from the ticket site</button><div id="artsbox" hidden><select id="arts" aria-label="Performances"></select><button class="go" id="addarts" style="margin-top:8px">Use this show</button></div>
+    <details><summary>Type one in</summary><input id="nt" placeholder="Show name" style="margin:8px 0"><input id="nw" placeholder="Date and time"><button id="addman" style="margin-top:8px">Add</button></details>
+    <div class="row"><button class="line" id="practice">Start a practice show</button><button class="line" id="del" hidden>Delete this practice show</button></div></section>
+  <section class="panel"><h2>2. Online sales</h2><div id="sync" class="status"></div><button id="syncnow">Copy online sales now</button></section>
+  <section class="panel"><h2>3. Phone QR</h2><div id="relay" class="status"></div><a class="btn" href="/print/sign">Print the lobby sign</a><div class="row"><button class="line" id="phone"></button></div><a id="far" class="btn" hidden>Check sales from home</a></section>
+  <section class="panel"><h2>4. Connect the other devices</h2><p class="note">On the theater Wi-Fi, scan this or type the address, then enter the seller code.</p><div id="addrs"></div>
+    <div class="codes">Seller code <b id="cs"></b> <button class="line" data-c="seller">Change</button></div><div class="codes">Manager code <b id="cm"></b> <button class="line" data-c="manager">Change</button></div></section>
+</div></section><!--/M-->
 </div>
 <div id="toast" role="status"></div>
-<script src="/layout.js"></script><script src="/map.js"></script><script src="/sell.js"></script>
+<script src="/layout.js"></script><script src="/map.js"></script><!--M--><script src="/manage.js"></script><!--/M--><script src="/sell.js"></script>
 </body></html>

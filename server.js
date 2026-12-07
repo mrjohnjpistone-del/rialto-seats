@@ -165,7 +165,6 @@ function startHost() {
     open: [3, (b) => { eng.need().open = Boolean(b.on); log((b.on ? 'OPENED ' : 'CLOSED ') + eng.show.title + ' ' + eng.show.when); }],
     phone: [3, (b) => { eng.need().phone = Boolean(b.on); }],
     balcony: [3, (b) => { eng.setBalcony(b.on); log('BALCONY ' + (b.on ? 'opened' : 'closed')); }],
-    newQr: [3, () => { eng.need().token = crypto.randomBytes(6).toString('hex'); }],
     newCode: [3, (b) => { if (b.which !== 'seller' && b.which !== 'manager') throw new Refuse('?'); A()[b.which] = pin(); }],
   };
 
@@ -193,8 +192,8 @@ function startHost() {
         return json(res, 200, { to: kiosk ? '/kiosk' : home[role] }, cookie(kiosk ? 'kiosk' : role, String(b.station || 'Box Office').slice(0, 30)));
       }
       if (p === '/kiosk') return rank >= 1 ? page(res, 'pick.html', { MODE: 'kiosk' }) : go('/login');
-      if (p === '/sell') return rank >= 2 ? page(res, 'sell.html', { STATION: esc(w.station), ROLE: w.role }) : go('/login');
-      if (p === '/manage') return rank >= 3 ? page(res, 'manage.html') : go('/login');
+      if (p === '/sell') return rank === 3 ? go('/manage') : rank === 2 ? page(res, 'sell.html', { STATION: esc(w.station), ROLE: 'seller' }) : go('/login');
+      if (p === '/manage') return rank >= 3 ? page(res, 'sell.html', { STATION: esc(w.station), ROLE: 'manager' }) : go('/login');
 
       if (p === '/api/events') {
         if (!rank) return json(res, 401, {});
@@ -215,10 +214,10 @@ function startHost() {
           return json(res, 200, { seller: A().seller, manager: A().manager, view: RELAY && VIEWKEY ? RELAY + '/m/' + VIEWKEY : '', addrs: addrs().map((a) => ({ url: 'http://' + a + ':' + PORT, qr: qr('http://' + a + ':' + PORT) })) });
         }
         const sh = eng.show;
-        if (p === '/print/sign' && sh) {
+        if (p === '/print/sign') {
           if (!RELAY) return send(res, 200, '<!doctype html><title>Lobby sign</title>' + BACK + '<h1 style="font-family:Arial;padding:20px">The online page is not connected yet.</h1>');
-          const url = RELAY + '/s/' + sh.token;
-          return send(res, 200, `<!doctype html><title>Lobby sign</title><style>@font-face{font-family:Lime;src:url(/limelight.ttf)}@page{size:letter;margin:.5in}body{font-family:Arial,sans-serif;text-align:center;margin:0;color:#1c1410}img{height:1.5in}h1{font:400 50pt/1.05 Lime,serif;color:#b5121b;margin:.15in 0}.q{width:4.5in;margin:0 auto;border:8px solid #b5121b;border-radius:16px}.q svg{display:block;width:100%;height:auto}h2{font-size:24pt;margin:.2in 0 .05in}p{font-size:18pt;margin:.08in}button{font-size:16pt;margin:10px}@media print{button{display:none}}</style>${BACK}<img src="/logo.png"><h1>Pick your seats</h1><div class="q">${qr(url)}</div><h2>Scan with your phone camera</h2><p>1. Tap the seats you want.&nbsp;&nbsp; 2. Get your pickup number.<br>3. Pay at the box office or concessions within 2 minutes.</p><p><b>${esc(sh.title)}</b><br>${esc(sh.when)}</p>`);
+          const url = RELAY + '/', plain = RELAY.replace(/^https?:\/\//, '');
+          return send(res, 200, `<!doctype html><title>Lobby sign</title><style>@font-face{font-family:Lime;src:url(/limelight.ttf)}@page{size:letter;margin:.5in}body{font-family:Arial,sans-serif;text-align:center;margin:0;color:#1c1410}img{height:1.5in}h1{font:400 50pt/1.05 Lime,serif;color:#b5121b;margin:.15in 0}.q{width:4.5in;margin:0 auto;border:8px solid #b5121b;border-radius:16px}.q svg{display:block;width:100%;height:auto}h2{font-size:24pt;margin:.2in 0 .05in}p{font-size:18pt;margin:.08in}button{font-size:16pt;margin:10px}@media print{button{display:none}}</style>${BACK}<img src="/logo.png"><h1>Pick your seats</h1><div class="q">${qr(url)}</div><h2>Scan with your phone camera</h2><p>1. Tap the seats you want.&nbsp;&nbsp; 2. Get your pickup number.<br>3. Pay at the box office or concessions within 2 minutes.</p><p>Or type in <b>${esc(plain)}</b></p>`);
         }
         if ((p === '/print/list' || p === '/sold.csv') && sh) {
           const own = eng.owners(), on = eng.onlineSet(), bl = new Set(sh.blocked);

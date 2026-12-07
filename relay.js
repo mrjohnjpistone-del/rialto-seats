@@ -18,7 +18,7 @@ module.exports = function relay() {
     return { ...last.view, now: last.view.now + (Date.now() - seen), offline: !online(), me: (sid && last.phones[sid]) || null };
   }
   const push = () => phones.forEach((c) => {
-    if (!c.viewer && (!last || c.token !== last.token)) { c.write({ ended: true }); return; }
+    if (c.token && (!last || c.token !== last.token)) { c.write({ ended: true }); return; }
     c.write(view(c.sid));
   });
   function ask(msg) {
@@ -78,31 +78,33 @@ module.exports = function relay() {
       }
 
       let m;
-      if ((m = p.match(/^\/s\/([a-f0-9]{12})$/)) && req.method === 'GET') return page(res, 'pick.html', { MODE: 'phone' });
-      if ((m = p.match(/^\/s\/([a-f0-9]{12})\/events$/))) {
+      // The plain address always opens the current show. Older links carried a show code; send those here too.
+      if (p === '/') return page(res, 'pick.html', { MODE: 'phone' });
+      if (/^\/s\/[a-f0-9]{12}\/?$/.test(p)) { res.writeHead(302, { location: '/' }); return res.end(); }
+      if ((m = p.match(/^(?:\/s\/([a-f0-9]{12}))?\/events$/))) {
         const sid = u.searchParams.get('sid') || '';
         if (!SID.test(sid)) return json(res, 400, { error: 'bad' });
         if (phones.size > 800) return json(res, 503, { error: 'busy' });
         const c = sse(req, res, () => phones.delete(c));
         c.sid = sid; c.token = m[1]; phones.add(c);
-        c.write(last && last.token !== m[1] ? { ended: true } : view(sid));
+        c.write(m[1] && last && last.token !== m[1] ? { ended: true } : view(sid));
         return;
       }
-      if ((m = p.match(/^\/s\/([a-f0-9]{12})\/op$/)) && req.method === 'POST') {
+      if ((m = p.match(/^(?:\/s\/([a-f0-9]{12}))?\/op$/)) && req.method === 'POST') {
         const b = await body(req, 2000);
         if (!SID.test(b.sid || '') || !['want', 'confirm', 'cancel'].includes(b.op)) return json(res, 400, { error: 'bad' });
         // Cell carriers share addresses, so the per-address limit is generous.
         const ip = req.headers['cf-connecting-ip'] || req.socket.remoteAddress;
         if (tooFast(b.sid, 30) || tooFast(ip, 200)) return json(res, 429, { error: 'Slow down a moment.' });
-        if (!last || last.token !== m[1]) return json(res, 410, { error: 'This code is from an earlier show. Please scan the one in the lobby.' });
-        const r = await ask({ op: b.op, sid: b.sid, token: m[1], seat: String(b.seat || ''), on: Boolean(b.on) });
+        if (!last) return json(res, 503, { error: 'The box office is not online yet. Please see a seller.' });
+        if (m[1] && last.token !== m[1]) return json(res, 410, { error: 'This code is from an earlier show. Please scan the one in the lobby.' });
+        const r = await ask({ op: b.op, sid: b.sid, token: last.token, seat: String(b.seat || ''), on: Boolean(b.on) });
         return json(res, r.error ? 409 : 200, r);
       }
       if (VIEW && (m = p.match(/^\/m\/([^/]+)(\/events)?$/)) && safeEq(m[1], VIEW)) {
         if (!m[2]) return page(res, 'pick.html', { MODE: 'view' });
         const c = sse(req, res, () => phones.delete(c)); c.viewer = true; phones.add(c); c.write(view()); return;
       }
-      if (p === '/') return page(res, 'ended.html');
       return staticFile(res, p);
     } catch (e) { if (!res.headersSent) json(res, e.code === 413 ? 413 : 400, { error: 'Bad request.' }); }
   });

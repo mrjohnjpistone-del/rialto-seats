@@ -8,6 +8,7 @@ function send(res, code, text, type = 'text/html; charset=utf-8', extra = {}) { 
 const json = (res, code, o, extra) => send(res, code, JSON.stringify(o), 'application/json', extra);
 function page(res, file, vars = {}) {
   let t = fs.readFileSync(path.join(PUB, file), 'utf8');
+  if (vars.ROLE !== 'manager') t = t.replace(/<!--M-->[\s\S]*?<!--\/M-->/g, ''); // manager-only parts
   for (const k in vars) t = t.split('{{' + k + '}}').join(vars[k]);
   send(res, 200, t);
 }

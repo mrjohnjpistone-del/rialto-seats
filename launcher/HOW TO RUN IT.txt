@@ -4,7 +4,7 @@ BEFORE THE SHOW (theater laptop, plugged in, on the theater Wi-Fi)
  1. Double-click START RIALTO SEATS. Leave the black window open.
  2. On the Manager page, add tonight's show from the ticket site.
     Do this before online sales close so the online seats copy over.
- 3. Print the lobby sign and post it.
+ 3. Post the lobby sign. (Print it once; it works for every show.)
  4. On each seller's device and the kiosk, scan the code under
     "Connect the other devices" and type the seller code.
  5. When online sales have closed, press Start walk-in picking.

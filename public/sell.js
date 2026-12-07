@@ -2,15 +2,16 @@
 (function () {
   const $ = (i) => document.getElementById(i), mgr = document.body.dataset.role === 'manager';
   let sid = newSid(), d = null, ok = false, moving = null, sel = null, busy = false;
+  const tell = () => dispatchEvent(new CustomEvent('seats', { detail: d }));
+  addEventListener('managed', (e) => { d = { ...d, ...e.detail, me: d && d.me }; draw(); });
   const maps = { O: SeatMap($('O'), 'O', tap), B: SeatMap($('B'), 'B', tap) };
   maps.O.zoom('A'); maps.B.zoom('A');
-  $('mgr').hidden = !mgr;
-  const live = Live(() => '/api/events?sid=' + sid, (x) => { d = x; draw(); }, (v) => { ok = v; $('lost').hidden = v; draw(); });
+  const live = Live(() => '/api/events?sid=' + sid, (x) => { d = x; draw(); tell(); }, (v) => { ok = v; $('lost').hidden = v; draw(); });
   async function op(o) {
     if (!ok) { toast('Not connected.'); return { error: 1 }; }
     if (busy) return { error: 1 };
     busy = true; const r = await postJSON('/api/op', { ...o, sid }); busy = false;
-    if (r.map) { live.sync(r); d = { ...d, ...r }; draw(); }
+    if (r.map) { live.sync(r); d = { ...d, ...r }; draw(); tell(); }
     if (r.error) toast(r.error);
     return r;
   }
@@ -30,6 +31,7 @@
   }
   function draw() {
     if (!d) return;
+    document.querySelector('.sell').classList.toggle('noshow', !d.show);
     $('title').textContent = d.show ? d.show.title : 'No show is set up'; $('when').textContent = d.show ? (d.show.practice ? ' PRACTICE ' : ' ') + d.show.when + (d.show.open ? '' : ' (walk-in picking is off)') : '';
     const mine = new Set(d.me && d.me.status === 'draft' ? d.me.seats : []);
     const cur = sel && sel.id && orders().find((o) => o.id === sel.id);
