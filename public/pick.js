@@ -60,7 +60,8 @@
     $('lost').textContent = phone ? 'Lost touch with the box office. Reconnecting…' : 'Not connected. Please see a seller.';
     if (!d) return;
     if (d.ended) return full(msg('This code has expired', 'Please scan the one posted in the lobby.'), 'ended');
-    if (!d.show) return full(msg('The Rialto', d.offline ? 'The box office is not online yet. Please check back or see a seller.' : 'No show is on sale right now.'), 'none' + !!d.offline);
+    if (!d.show && !look && !kiosk) return full(msg('The Rialto', d.offline ? 'The box office is not online yet. Please check back or see a seller.' : 'No show is on sale right now.'), 'none' + !!d.offline);
+    if (!d.show) { $('title').textContent = 'No show right now'; $('when').textContent = 'Please check with the box office.'; $('done').disabled = true; return full(''); }
     $('title').textContent = d.show.title; $('when').textContent = (d.show.practice ? 'PRACTICE. ' : '') + d.show.when;
     $('floors').hidden = !d.balcony;
     if (!d.balcony && floor === 'B') { floor = 'O'; frame(); }
@@ -70,6 +71,7 @@
       const n = (c) => [...d.map].filter((x) => x === c).length;
       $('ph').textContent = n('.') + ' seats open'; $('hint').textContent = `${n('s')} walk-in, ${n('o')} online, ${n('h')} on hold, ${n('b')} blocked`; $('done').hidden = true; return;
     }
+    $('hint').textContent = 'Green seats are open. Tap a blue seat to let it go.';
     const list = [...mine];
     $('ph').textContent = list.length ? list.length + (list.length > 1 ? ' seats' : ' seat') : 'Tap the seats you want';
     $('chips').innerHTML = list.length ? seatList(list).split(', ').map((s) => `<b>${s}</b>`).join('') : '';
@@ -84,6 +86,7 @@
     }
     if (me && me.status === 'sold') { full(`<div class="ticket"><div class="deco" style="font-size:40px;color:var(--open)">Enjoy the show!</div><div class="where">Seats ${seatList(me.seats)}</div><div>Paid. Pickup number ${me.no}.</div></div><button class="line" id="more">Pick more seats</button>`, 'sold' + me.no + me.seats); $('more').onclick = reset; return; }
     if (me && (me.status === 'expired' || me.status === 'released')) { full(msg(me.status === 'expired' ? 'Time ran out' : 'Seats released', 'Your seats went back on sale. You can pick again.', '<button class="go big" id="re">Pick seats</button>'), 'exp' + me.no); $('re').onclick = reset; return; }
+    if (!d.show.open && kiosk) { $('ph').textContent = 'Not open yet'; $('hint').textContent = 'Please check with the box office.'; return full(''); }
     if (!d.show.open) return full(msg(d.show.title.replace(/[<&]/g, ''), 'Walk-in seats are not open yet. Please check with the box office.'), 'closed');
     if (phone && !d.show.phone) return full(msg('See the box office', 'Please pick your seats at the kiosk or the box office.'), 'nophone');
     full('');
@@ -96,6 +99,8 @@
     if (!fullAt && mineNow().size && Date.now() - touched > 60000) $('over').click(); // walked away
     else if (!fullAt && floor !== 'O' && Date.now() - touched > 60000) { floor = 'O'; frame(); }
   }, 500);
+  $('staff').hidden = !kiosk;
+  if (look && location.hash === '#back') { $('goback').hidden = false; $('goback').onclick = () => history.back(); }
   if (kiosk) addEventListener('contextmenu', (e) => e.preventDefault());
   frame();
 })();

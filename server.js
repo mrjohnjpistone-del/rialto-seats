@@ -169,7 +169,8 @@ function startHost() {
     newCode: [3, (b) => { if (b.which !== 'seller' && b.which !== 'manager') throw new Refuse('?'); A()[b.which] = pin(); }],
   };
 
-  const STYLE = '<style>@page{margin:.6in}body{font:15px/1.4 Arial,sans-serif;color:#111;margin:24px}h1{margin:0 0 4px}table{border-collapse:collapse;width:100%;margin-top:14px}td,th{border:1px solid #999;padding:5px 8px;text-align:left}@media print{button{display:none}}</style>';
+  const BACK = '<div class="nav"><a href="/manage">&#9664; Back to Manager</a><button onclick="print()">Print</button></div><style>.nav{display:flex;justify-content:space-between;gap:16px;background:#b5121b;padding:14px 18px;margin:0 0 18px;font-family:Arial,sans-serif;position:sticky;top:0}.nav a,.nav button{font:bold 22px Arial,sans-serif!important;margin:0!important;padding:14px 22px;border:3px solid #f6b81a;border-radius:12px;background:#fff;color:#b5121b;text-decoration:none;cursor:pointer}@media print{.nav{display:none!important}}</style>';
+  const STYLE = '<style>@page{margin:.6in}body{font:15px/1.4 Arial,sans-serif;color:#111;margin:0}.in{margin:24px}h1{margin:0 0 4px}table{border-collapse:collapse;width:100%;margin-top:14px}td,th{border:1px solid #999;padding:5px 8px;text-align:left}@media print{button{display:none}}</style>';
   // Keep a Windows laptop from falling asleep while this is running.
   if (process.platform === 'win32' && process.env.KEEP_AWAKE) require('child_process').spawn('powershell', ['-NoProfile', '-Command',
     `Add-Type -Name P -Namespace W -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'; [void][W.P]::SetThreadExecutionState(2147483651); Wait-Process -Id ${process.pid}`], { stdio: 'ignore', windowsHide: true }).on('error', () => {});
@@ -180,8 +181,8 @@ function startHost() {
     try {
       if (p === '/health') return json(res, 200, { ok: true, app: 'rialto-seats' });
       if (p === '/start') { if (!safeEq(u.searchParams.get('k') || '', A().boot)) return go('/'); return go('/manage', cookie('manager', 'Manager laptop')); }
-      if (p === '/') return w ? go(home[w.role]) : page(res, 'login.html');
-      if (p === '/login') return page(res, 'login.html');
+      if (p === '/') return w ? go(home[w.role]) : page(res, 'login.html', { BACK: '' });
+      if (p === '/login') return page(res, 'login.html', { BACK: w ? `<a class="back" href="${home[w.role]}">&#9664; Back</a>` : '' });
       if (p === '/api/login' && req.method === 'POST') {
         const b = await body(req), ip = req.socket.remoteAddress, f = fails.get(ip);
         if (f && f.n >= 8 && Date.now() - f.t < 5 * 60e3) return json(res, 429, { error: 'Too many tries. Wait 5 minutes.' });
@@ -215,18 +216,19 @@ function startHost() {
         }
         const sh = eng.show;
         if (p === '/print/sign' && sh) {
-          if (!RELAY) return send(res, 200, 'The online page is not connected yet.');
+          if (!RELAY) return send(res, 200, '<!doctype html><title>Lobby sign</title>' + BACK + '<h1 style="font-family:Arial;padding:20px">The online page is not connected yet.</h1>');
           const url = RELAY + '/s/' + sh.token;
-          return send(res, 200, `<!doctype html><title>Lobby sign</title><style>@font-face{font-family:Lime;src:url(/limelight.ttf)}@page{size:letter;margin:.5in}body{font-family:Arial,sans-serif;text-align:center;margin:0;color:#1c1410}img{height:1.5in}h1{font:400 50pt/1.05 Lime,serif;color:#b5121b;margin:.15in 0}.q{width:4.5in;margin:0 auto;border:8px solid #b5121b;border-radius:16px}.q svg{display:block;width:100%;height:auto}h2{font-size:24pt;margin:.2in 0 .05in}p{font-size:18pt;margin:.08in}button{font-size:16pt;margin:10px}@media print{button{display:none}}</style><button onclick="print()">Print this sign</button><br><img src="/logo.png"><h1>Pick your seats</h1><div class="q">${qr(url)}</div><h2>Scan with your phone camera</h2><p>1. Tap the seats you want.&nbsp;&nbsp; 2. Get your pickup number.<br>3. Pay at the box office or concessions within 2 minutes.</p><p><b>${esc(sh.title)}</b><br>${esc(sh.when)}</p>`);
+          return send(res, 200, `<!doctype html><title>Lobby sign</title><style>@font-face{font-family:Lime;src:url(/limelight.ttf)}@page{size:letter;margin:.5in}body{font-family:Arial,sans-serif;text-align:center;margin:0;color:#1c1410}img{height:1.5in}h1{font:400 50pt/1.05 Lime,serif;color:#b5121b;margin:.15in 0}.q{width:4.5in;margin:0 auto;border:8px solid #b5121b;border-radius:16px}.q svg{display:block;width:100%;height:auto}h2{font-size:24pt;margin:.2in 0 .05in}p{font-size:18pt;margin:.08in}button{font-size:16pt;margin:10px}@media print{button{display:none}}</style>${BACK}<img src="/logo.png"><h1>Pick your seats</h1><div class="q">${qr(url)}</div><h2>Scan with your phone camera</h2><p>1. Tap the seats you want.&nbsp;&nbsp; 2. Get your pickup number.<br>3. Pay at the box office or concessions within 2 minutes.</p><p><b>${esc(sh.title)}</b><br>${esc(sh.when)}</p>`);
         }
         if ((p === '/print/list' || p === '/sold.csv') && sh) {
           const own = eng.owners(), on = eng.onlineSet(), bl = new Set(sh.blocked);
           const rows = LAY.map((s) => { const o = own.get(s.id); return o && o.status === 'sold' ? [s.id, 'Walk-in', o.no, o.by] : on.has(s.id) ? [s.id, 'Online', '', ''] : bl.has(s.id) ? [s.id, 'Blocked', '', ''] : null; }).filter(Boolean);
           const n = (k) => rows.filter((r) => r[1] === k).length;
           if (p === '/sold.csv') return send(res, 200, 'Seat,Type,Pickup number,Sold by\r\n' + rows.map((r) => r.map((x) => '"' + String(x || '').replace(/"/g, '""').replace(/^[=+@-]/, "'$&") + '"').join(',')).join('\r\n'), 'text/csv', { 'content-disposition': 'attachment; filename="rialto-seats.csv"' });
-          return send(res, 200, `<!doctype html><title>Seats sold</title>${STYLE}<button onclick="print()">Print</button><h1>${esc(sh.title)}</h1>${esc(sh.when)}<p><b>${n('Walk-in')}</b> walk-in, <b>${n('Online')}</b> online, <b>${n('Blocked')}</b> blocked, <b>${[...eng.map()].filter((x) => x === '.').length}</b> open${eng.s.balcony === true ? '' : ' (balcony closed)'}</p><table><tr><th>Seat<th>Type<th>Pickup number<th>Sold by</tr>${rows.map((r) => '<tr>' + r.map((x) => '<td>' + esc(x)).join('') + '</tr>').join('')}</table>`);
+          return send(res, 200, `<!doctype html><title>Seats sold</title>${STYLE}${BACK}<div class="in"><h1>${esc(sh.title)}</h1>${esc(sh.when)}<p><b>${n('Walk-in')}</b> walk-in, <b>${n('Online')}</b> online, <b>${n('Blocked')}</b> blocked, <b>${[...eng.map()].filter((x) => x === '.').length}</b> open${eng.s.balcony === true ? '' : ' (balcony closed)'}</p><table><tr><th>Seat<th>Type<th>Pickup number<th>Sold by</tr>${rows.map((r) => '<tr>' + r.map((x) => '<td>' + esc(x)).join('') + '</tr>').join('')}</table>`);
         }
       }
+      if (p === '/print/list' || p === '/print/sign') return rank >= 3 ? send(res, 200, '<!doctype html><title>No show</title>' + BACK + '<h1 style="font-family:Arial;padding:20px">Pick a show on the Manager page first.</h1>') : go('/login');
       return staticFile(res, p);
     } catch (e) { if (!res.headersSent) json(res, 400, { error: 'Bad request.' }); }
   });

@@ -12,7 +12,7 @@ function page(res, file, vars = {}) {
   send(res, 200, t);
 }
 function staticFile(res, p) {
-  if (!ASSETS.has(p)) return send(res, 404, 'Not found', 'text/plain');
+  if (!ASSETS.has(p)) return send(res, 404, '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>The Rialto</title><link rel="stylesheet" href="/app.css"><div class="full"><h1>That page is not here</h1><a class="back" href="/">&#9664; Go back</a></div>');
   const big = /\.(png|ttf)$/.test(p);
   send(res, 200, fs.readFileSync(path.join(PUB, p.slice(1))), TYPES[path.extname(p)], { 'cache-control': big ? 'public, max-age=86400' : 'no-cache' });
 }

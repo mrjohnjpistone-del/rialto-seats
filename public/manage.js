@@ -22,7 +22,7 @@
     const x = await (await fetch('/api/setup')).json();
     $('cs').textContent = x.seller; $('cm').textContent = x.manager;
     $('addrs').innerHTML = x.addrs.map((a) => `<div class="qr"><b>${a.url}</b>${a.qr}</div>`).join('') || '<p class="status bad">This laptop is not on any Wi-Fi.</p>';
-    $('far').hidden = !x.view; $('far').href = x.view;
+    $('far').hidden = !x.view; $('far').href = x.view + '#back';
   }
   $('open').onclick = () => op({ op: 'open', on: !d.show.open });
   $('balc').onclick = () => confirm(d.balcony ? 'Close the balcony? No one will be able to pick seats up there.' : 'Open the balcony? Customers will be able to pick seats up there.') && op({ op: 'balcony', on: !d.balcony });
