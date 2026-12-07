@@ -70,6 +70,7 @@ function engine() {
   t('team link off by default', (await far('/team/' + auth().team)).code === 404 && (await far('/manage', null, 'team=' + auth().team)).code === 403);
   await op({ op: 'team', on: true }, B); t('seller cannot turn it on', (await far('/team/' + auth().team)).code === 404); await op({ op: 'team', on: true }, M); await nap(500);
   t('wrong team link', (await far('/team/' + 'a'.repeat(32))).code === 404); t('code alone is not enough', (await far('/api/login', { pin: auth().manager, station: 'x' })).code === 403); const T = (await far('/team/' + auth().team)).ck;
+  t('short link works', (await far('/staff' + auth().short)).ck === T && (await far('/STAFF' + auth().short)).ck === T); const bad = auth().short === '1111' ? '2222' : '1111'; t('wrong short link', (await far('/staff' + bad)).code === 404); for (let i = 0; i < 16; i++) await far('/staff' + bad, null, '', '7.7.7.7'); t('short link guessing locked', (await far('/staff' + auth().short, null, '', '7.7.7.7')).code === 404);
   t('link alone is not enough', (await far('/manage', null, T)).to === '/login' && (await far('/api/op', { op: 'open', on: false }, T)).code === 403 && (await far('/api/setup', null, T)).code === 404);
   t('private door not reachable', (await far('/start', null, T)).code === 404);
   const F = T + '; ' + (await far('/api/login', { pin: auth().manager, station: 'Home' }, T)).ck; t('remote manager page', (await far('/manage', null, F)).text.includes('Set up for tonight'));

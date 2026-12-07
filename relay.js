@@ -10,7 +10,7 @@ module.exports = function relay() {
   if (KEY.length < 24) { console.error('RELAY_KEY is missing.'); process.exit(1); }
 
   let host = null, hostId = '', last = null, seen = 0, seq = 0;
-  const waiting = new Map(), phones = new Set(), staff = new Set(), rate = new Map();
+  const waiting = new Map(), phones = new Set(), staff = new Set(), rate = new Map(), misses = new Map();
   const online = () => Boolean(host && Date.now() - seen < 50e3);
 
   function view(sid) {
@@ -76,7 +76,7 @@ module.exports = function relay() {
         if (from !== hostId) return json(res, 423, {});
         const b = await body(req, 4e6);
         if (p === '/relay/state') {
-          seen = Date.now(); last = { view: b.view, phones: b.phones || {}, token: b.token, team: b.team || '', staff: b.staff || null, devices: b.devices || {} };
+          seen = Date.now(); last = { view: b.view, phones: b.phones || {}, token: b.token, team: b.team || '', short: b.short || '', staff: b.staff || null, devices: b.devices || {} };
           if (b.backup) dirty = JSON.stringify(b.backup);
           push(); return json(res, 200, { ok: true });
         }
@@ -113,10 +113,14 @@ module.exports = function relay() {
         const c = sse(req, res, () => phones.delete(c)); c.viewer = true; phones.add(c); c.write(view()); return;
       }
       // ── team members working over the internet ──
-      if ((m = p.match(/^\/team\/([a-f0-9]{32})$/))) {
-        if (!online() || !last || !last.team || !safeEq(m[1], last.team)) return send(res, 404, '<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/app.css"><div class="full"><h1>This team link is not on right now</h1><p>Ask the manager to turn it on and make sure the theater laptop is running.</p></div>');
+      // Short link (/staff1234) or the long one. A sign-in code is still needed after this.
+      if ((m = p.match(/^\/(?:team\/([a-f0-9]{32})|staff(\d{4}))\/?$/i))) {
+        const ip = String(req.headers['cf-connecting-ip'] || req.socket.remoteAddress), n = Date.now(), miss = misses.get(ip);
+        const good = online() && last && last.team && (!miss || miss.c < 15 || n - miss.t > 10 * 60e3) && (m[1] ? safeEq(m[1], last.team) : last.short && safeEq(m[2], last.short));
+        if (!good && m[2]) { if (misses.size > 5000) misses.clear(); misses.set(ip, miss && n - miss.t < 10 * 60e3 ? { t: miss.t, c: miss.c + 1 } : { t: n, c: 1 }); }
+        if (!good) return send(res, 404, '<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/app.css"><div class="full"><h1>This team link is not on right now</h1><p>Ask the manager to turn it on and make sure the theater laptop is running.</p></div>');
         const safe = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
-        return send(res, 200, '<!doctype html><meta http-equiv="refresh" content="0;url=/manage"><a href="/manage">Continue</a>', undefined, { 'set-cookie': 'team=' + m[1] + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800' + safe });
+        return send(res, 200, '<!doctype html><meta http-equiv="refresh" content="0;url=/manage"><a href="/manage">Continue</a>', undefined, { 'set-cookie': 'team=' + last.team + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800' + safe });
       }
       if (/^\/(login|manage|sell|kiosk|sold\.csv|api\/\w+|print\/\w+)$/.test(p)) {
         if (!teamOk(req)) return p.startsWith('/api/') ? json(res, 403, { error: 'This team link is off. Ask the manager for a new one.' }) : send(res, 403, '<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/app.css"><div class="full"><h1>Please open your team link again</h1><p>If it does not work, ask the manager for a new one.</p></div>');

@@ -31,6 +31,8 @@ function startHost() {
   if (!eng.s.auth) eng.s.auth = { seller: pin(), manager: pin(), secret: crypto.randomBytes(32).toString('hex'), boot: crypto.randomBytes(16).toString('hex') };
   const A = () => eng.s.auth;
   if (!A().team) A().team = crypto.randomBytes(16).toString('hex');
+  const short = () => String(crypto.randomInt(1000, 10000));
+  if (!A().short) A().short = short();
   if (!A().host) A().host = crypto.randomBytes(8).toString('hex');
   const nap = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
   function writeFile(text) {
@@ -74,7 +76,7 @@ function startHost() {
       do {
         again = false;
         const o = { view: eng.publicView(), phones: eng.phonesView(), token: eng.show && eng.show.token };
-        if (eng.s.remote) { o.team = A().team; o.staff = { seller: viewFor({ role: 'seller' }), manager: viewFor({ role: 'manager' }) }; o.devices = eng.devicesView(); }
+        if (eng.s.remote) { o.team = A().team; o.short = A().short; o.staff = { seller: viewFor({ role: 'seller' }), manager: viewFor({ role: 'manager' }) }; o.devices = eng.devicesView(); }
         if (Date.now() - backupAt > 20e3) { backupAt = Date.now(); const { auth, ...rest } = eng.s; o.backup = rest; }
         await post('/relay/state', o);
       } while (again);
@@ -185,7 +187,7 @@ function startHost() {
     phone: [3, (b) => { eng.need().phone = Boolean(b.on); }],
     balcony: [3, (b) => { eng.setBalcony(b.on); log('BALCONY ' + (b.on ? 'opened' : 'closed')); }],
     team: [3, (b, w) => { eng.s.remote = Boolean(b.on); log('TEAM LINK ' + (b.on ? 'on' : 'off') + ' by ' + w.station); }],
-    newTeam: [3, () => { A().team = crypto.randomBytes(16).toString('hex'); }],
+    newTeam: [3, () => { A().team = crypto.randomBytes(16).toString('hex'); const was = A().short; while (A().short === was) A().short = short(); }],
     newCode: [3, (b) => { if (b.which !== 'seller' && b.which !== 'manager') throw new Refuse('?'); A()[b.which] = pin(); }],
   };
 
@@ -234,7 +236,7 @@ function startHost() {
         if (p === '/api/sync' && req.method === 'POST') { await sync('ask'); return json(res, 200, { note: eng.show && eng.show.syncNote }); }
         if (p === '/api/arts') { try { return json(res, 200, await arts.listShows()); } catch (e) { return json(res, 502, { error: 'Could not reach the ticket site.' }); } }
         if (p === '/api/setup') {
-          return json(res, 200, { seller: A().seller, manager: A().manager, remote: Boolean(eng.s.remote), team: RELAY ? RELAY + '/team/' + A().team : '', view: RELAY && VIEWKEY ? RELAY + '/m/' + VIEWKEY : '', addrs: addrs().map((a) => ({ url: 'http://' + a + ':' + PORT, qr: qr('http://' + a + ':' + PORT) })) });
+          return json(res, 200, { seller: A().seller, manager: A().manager, remote: Boolean(eng.s.remote), team: RELAY ? RELAY + '/staff' + A().short : '', view: RELAY && VIEWKEY ? RELAY + '/m/' + VIEWKEY : '', addrs: addrs().map((a) => ({ url: 'http://' + a + ':' + PORT, qr: qr('http://' + a + ':' + PORT) })) });
         }
         const sh = eng.show;
         if (p === '/print/sign') {
