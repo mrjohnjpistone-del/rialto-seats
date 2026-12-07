@@ -7,7 +7,7 @@ const BALCONY = new Set(seats.filter((s) => s.floor === 'B').map((s) => s.id));
 
 const SEATS = new Set(ids);
 const DRAFT_MS = 2 * 60e3;      // seats tapped but not confirmed
-const HOLD_MS = 5 * 60e3;       // confirmed, walking to the counter to pay
+const HOLD_MS = 2 * 60e3;       // confirmed, walking to the counter to pay
 const MAX_CUSTOMER = 10;
 const MAX_STAFF = 60;
 const ONLINE = new Set(['draft', 'held', 'sold']);
