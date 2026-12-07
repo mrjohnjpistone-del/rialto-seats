@@ -1,5 +1,5 @@
 (function () {
-  const $ = (i) => document.getElementById(i); let d = null, arts = [];
+  const $ = (i) => document.getElementById(i); let d = null, arts = [], remote = false;
   // The seating chart on this page has the live line; it passes every update here.
   addEventListener('seats', (e) => { d = e.detail; draw(); });
   async function op(o) { const r = await postJSON('/api/op', o); if (r.error) toast(r.error); else if (r.map) { d = { ...d, ...r }; draw(); dispatchEvent(new CustomEvent('managed', { detail: r })); } return r; }
@@ -22,6 +22,8 @@
     const x = await (await fetch('/api/setup')).json();
     $('cs').textContent = x.seller; $('cm').textContent = x.manager;
     $('addrs').innerHTML = x.addrs.map((a) => `<div class="qr"><b>${a.url}</b>${a.qr}</div>`).join('') || '<p class="status bad">This laptop is not on any Wi-Fi.</p>';
+    remote = x.remote; $('teamst').textContent = !x.team ? 'Needs the online page.' : remote ? 'The online staff link is ON' : 'The online staff link is off'; $('teamst').className = 'status ' + (remote ? 'good' : 'bad'); $('teamurl').value = x.team;
+    $('teamurl').hidden = $('teamcopy').hidden = $('teamnew').hidden = $('teamnote').hidden = !remote; $('teamon').hidden = !x.team; $('teamon').textContent = remote ? 'Turn it off' : 'Turn it on';
     $('far').hidden = !x.view; $('far').href = x.view + '#back';
   }
   $('open').onclick = () => op({ op: 'open', on: !d.show.open });
@@ -39,6 +41,9 @@
     $('arts').innerHTML = arts.map((a, i) => `<option value="${i}">${esc(a.title + ', ' + a.when)}</option>`).join(''); $('artsbox').hidden = false;
   };
   $('addarts').onclick = () => { const a = arts[+$('arts').value]; op({ op: 'addShow', title: a.title, when: a.when, arts: { show: a.show, when: a.when } }); $('artsbox').hidden = true; };
+  $('teamon').onclick = async () => { await op({ op: 'team', on: !remote }); setup(); };
+  $('teamnew').onclick = async () => { if (confirm('The old link will stop working. Make a new one?')) { await op({ op: 'newTeam' }); setup(); } };
+  $('teamcopy').onclick = async () => { try { await navigator.clipboard.writeText($('teamurl').value); } catch { $('teamurl').select(); document.execCommand('copy'); } toast('Link copied'); };
   $('syncnow').onclick = async () => { $('syncnow').disabled = true; await postJSON('/api/sync'); $('syncnow').disabled = false; };
   document.querySelectorAll('[data-c]').forEach((b) => { b.onclick = async () => { if (confirm('Make a new ' + b.dataset.c + ' code?')) { await op({ op: 'newCode', which: b.dataset.c }); setup(); } }; });
   setup();

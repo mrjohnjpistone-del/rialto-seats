@@ -17,7 +17,13 @@ SELLING
  - Customer has no phone: tap their seats, take payment, tap Paid.
  - Wrong seat: tap the red seat, then Move seats or Undo sale.
 
-IF THE INTERNET GOES OUT
+IF THE THEATER WI-FI STOPS WORKING
+ 1. Connect the theater laptop to a phone hotspot.
+ 2. Sellers turn off Wi-Fi on their devices, open the online staff
+    link on cell data, and enter the seller code. (The link is on the
+    Manager page under Set up, number 5. Text it to sellers ahead of time.)
+
+IF THE INTERNET IS OUT BUT THE WI-FI STILL WORKS
  Keep selling. The kiosk and sellers still work. Phones come back
  by themselves. If someone shows an online ticket for a seat that
  looks open, tap it and press Mark sold online.

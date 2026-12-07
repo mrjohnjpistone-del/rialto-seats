@@ -1,4 +1,5 @@
 // Runs the real laptop server and the real online page, then hammers them.
+let Mx;
 const { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const { Engine, HOLD_MS } = require('./engine.js'); const { ids } = require('./public/layout.js'); const arts = require('./arts.js');
 let pass = 0, fail = 0; const t = (n, c) => { if (c) pass++; else { fail++; console.log('FAIL ' + n); } };
@@ -64,8 +65,23 @@ function engine() {
 
   const q = sid(); t('plain address opens the seats', (await (await fetch(rb + '/')).text()).includes('data-mode="phone"') && (await call(rb + '/op', { op: 'want', sid: q, seat: 'E7', on: true })).me.seats[0] === 'E7'); await call(rb + '/op', { op: 'cancel', sid: q }); t('old link forwards', (await fetch(rb + '/s/' + 'a'.repeat(12))).url === rb + '/');
 
+  // team link
+  const far = async (p, o, ck, ip) => { const x = await fetch(rb + p, { method: o ? 'POST' : 'GET', redirect: 'manual', headers: { 'content-type': 'application/json', cookie: ck || '', 'cf-connecting-ip': ip || '9.9.9.9' }, body: o ? JSON.stringify(o) : undefined }); const text = await x.text(); let j = {}; try { j = JSON.parse(text); } catch {} return { code: x.status, text, j, ck: (x.headers.get('set-cookie') || '').split(';')[0], to: x.headers.get('location') }; };
+  t('team link off by default', (await far('/team/' + auth().team)).code === 404 && (await far('/manage', null, 'team=' + auth().team)).code === 403);
+  await op({ op: 'team', on: true }, B); t('seller cannot turn it on', (await far('/team/' + auth().team)).code === 404); await op({ op: 'team', on: true }, M); await nap(500);
+  t('wrong team link', (await far('/team/' + 'a'.repeat(32))).code === 404); t('code alone is not enough', (await far('/api/login', { pin: auth().manager, station: 'x' })).code === 403); const T = (await far('/team/' + auth().team)).ck;
+  t('link alone is not enough', (await far('/manage', null, T)).to === '/login' && (await far('/api/op', { op: 'open', on: false }, T)).code === 403 && (await far('/api/setup', null, T)).code === 404);
+  t('private door not reachable', (await far('/start', null, T)).code === 404);
+  const F = T + '; ' + (await far('/api/login', { pin: auth().manager, station: 'Home' }, T)).ck; t('remote manager page', (await far('/manage', null, F)).text.includes('Set up for tonight'));
+  const fs1 = sid(), fl = await listen(rb + '/api/events?sid=' + fs1, F); await nap(300); t('remote sees staff view', fl.last() && fl.last().staff.orders.length > 0 && fl.last().shows.length === 1);
+  t('remote picks', (await far('/api/op', { op: 'want', sid: fs1, seat: 'G7', on: true }, F)).j.me.seats[0] === 'G7'); await nap(400); t('remote pick shows live', con.last().map[at('G7')] === 'h' && fl.last().me.seats[0] === 'G7'); await far('/api/op', { op: 'sellNow', sid: fs1 }, F); await nap(400); t('remote sale reaches everyone', con.last().map[at('G7')] === 's' && ph.last().map[at('G7')] === 's');
+  const ST = T + '; ' + (await far('/api/login', { pin: auth().seller, station: 'S' }, T)).ck; t('remote seller limited', (await far('/api/op', { op: 'open', on: false }, ST)).code === 403); const KT = T + '; ' + (await far('/api/login', { pin: auth().seller, station: 'Kiosk' }, T)).ck, kl = await listen(rb + '/api/events?sid=x', KT); await nap(300); t('remote kiosk gets no staff list', kl.last() && !kl.last().staff); kl.stop();
+  let guess; for (let i = 0; i < 40; i++) guess = await far('/api/login', { pin: '1' }, T, '8.8.8.' + i); t('remote guessing locked from many addresses', guess.code === 429); t('theater sign-in unaffected', (await call(base + '/api/login', { pin: auth().seller, station: 'x' })).code === 200);
+  const was = auth().team; await op({ op: 'newTeam' }, M); await nap(500); t('new link kills old', (await far('/team/' + was)).code === 404 && (await far('/api/op', { op: 'open', on: false }, F)).code === 403); await op({ op: 'team', on: false }, M); await nap(300); t('off again', (await far('/team/' + auth().team)).code === 404);
+  const ch = await op({ op: 'newCode', which: 'manager' }, M); t('changing the code signs out old holders but not you', (await op({ op: 'open', on: true }, M)).code === 403 && (await op({ op: 'open', on: true }, ch.ck)).code === 200); Mx = ch.ck;
+
   // 60 people grab the same seat from four kinds of device, then everyone fights over the house
-  let res = await Promise.all(Array.from({ length: 60 }, (_, i) => i % 3 ? op({ op: 'want', sid: sid(), seat: 'H10', on: true }, [M, B, C, K][i % 4]) : pop({ op: 'want', sid: sid(), seat: 'H10', on: true })));
+  let res = await Promise.all(Array.from({ length: 60 }, (_, i) => i % 3 ? op({ op: 'want', sid: sid(), seat: 'H10', on: true }, [Mx, B, C, K][i % 4]) : pop({ op: 'want', sid: sid(), seat: 'H10', on: true })));
   t('60 at once, exactly one wins', res.filter((x) => x.me && !x.error && x.me.seats.includes('H10')).length === 1);
   const won = new Map(); let dup = 0, deals = 0;
   await Promise.all(Array.from({ length: 12 }, async (_, w) => { for (let i = 0; i < 45; i++) { const s = sid(), seat = ids[Math.floor(Math.random() * 388)], ck = [B, C][w % 2]; if ((await op({ op: 'want', sid: s, seat, on: true }, ck)).error) continue; if ((await op({ op: 'sellNow', sid: s }, ck)).error) continue; deals++; if (won.has(seat)) dup++; won.set(seat, 1); } }));
@@ -83,7 +99,7 @@ function engine() {
   h = H(); await up(base); const c2 = await listen(base + '/api/events?sid=x', C); await nap(300); t('every sale survived the crash', [...before].every((x, i) => x !== 's' || c2.last().map[i] === 's')); t('still signed in', c2.last().staff.orders.length > 0);
   await nap(4500); t('phone recovers', p2.last().offline === false); t('backup off site, no codes in it', saved.includes('"shows"') && !saved.includes(auth().secret) && !saved.includes('"auth"'));
   h.kill('SIGKILL'); await nap(400); fs.writeFileSync(path.join(dir, 'seats.json'), '{"sho'); h = H(); await up(base); const c3 = await listen(base + '/api/events?sid=x', C); await nap(300); t('damaged file: uses backup', c3.last() && c3.last().show.title === 'Test <b>');
-  t('print list escapes', !(await (await fetch(base + '/print/list', { headers: { cookie: M } })).text()).includes('Test <b>')); t('sign', (await (await fetch(base + '/print/sign', { headers: { cookie: M } })).text()).includes('<svg')); t('list is private', !(await (await fetch(base + '/print/list', { headers: { cookie: B } })).text()).includes('Sold by'));
+  t('print list escapes', !(await (await fetch(base + '/print/list', { headers: { cookie: Mx } })).text()).includes('Test <b>')); t('sign', (await (await fetch(base + '/print/sign', { headers: { cookie: Mx } })).text()).includes('<svg')); t('list is private', !(await (await fetch(base + '/print/list', { headers: { cookie: B } })).text()).includes('Sold by'));
   t('home view', (await fetch(rb + '/m/viewviewview')).ok && (await fetch(rb + '/m/wrong')).status === 404);
   for (let i = 0; i < 8; i++) await call(base + '/api/login', { pin: '0' }); t('code guessing locked', (await call(base + '/api/login', { pin: auth().seller })).code === 429);
   console.log(`${pass} passed, ${fail} failed`); h.kill(); r.kill(); blob.close(); process.exit(fail ? 1 : 0);

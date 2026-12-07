@@ -209,6 +209,12 @@ class Engine {
       conflicts: this.conflicts(), upstairs: this.upstairs(), syncedAt: sh.syncedAt, syncNote: sh.syncNote, arts: sh.arts, token: sh.token,
     };
   }
+  // Every open order keyed by the device that made it, for staff working over the internet.
+  devicesView() {
+    const out = {}, sh = this.show; if (!sh) return out;
+    for (const o of Object.values(sh.orders)) if (o.src !== 'phone') out[o.sid] = this.me(o.sid);
+    return out;
+  }
   phonesView() {
     const out = {}, sh = this.show; if (!sh) return out;
     for (const o of Object.values(sh.orders)) if (o.src === 'phone') out[o.sid] = this.me(o.sid);

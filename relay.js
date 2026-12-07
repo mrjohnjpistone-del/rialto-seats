@@ -10,22 +10,29 @@ module.exports = function relay() {
   if (KEY.length < 24) { console.error('RELAY_KEY is missing.'); process.exit(1); }
 
   let host = null, hostId = '', last = null, seen = 0, seq = 0;
-  const waiting = new Map(), phones = new Set(), rate = new Map();
+  const waiting = new Map(), phones = new Set(), staff = new Set(), rate = new Map();
   const online = () => Boolean(host && Date.now() - seen < 50e3);
 
   function view(sid) {
     if (!last) return { offline: true };
     return { ...last.view, now: last.view.now + (Date.now() - seen), offline: !online(), me: (sid && last.phones[sid]) || null };
   }
-  const push = () => phones.forEach((c) => {
+  const teamOk = (req) => { const m = (req.headers.cookie || '').match(/(?:^|;\s*)team=([a-f0-9]{32})/); return Boolean(online() && last && last.team && m && safeEq(m[1], last.team)); };
+  function tellStaff(c) {
+    if (!online() || !last || !last.staff || c.team !== last.team) return c.end();
+    const { staff: list, relay: _r, shows: _s, ...plain } = last.staff[c.role];
+    c.write({ ...(c.kiosk ? plain : last.staff[c.role]), now: last.view.now + (Date.now() - seen), me: last.devices[c.sid] || null });
+  }
+  const push = () => { staff.forEach(tellStaff); pushPhones(); };
+  const pushPhones = () => phones.forEach((c) => {
     if (c.token && (!last || c.token !== last.token)) { c.write({ ended: true }); return; }
     c.write(view(c.sid));
   });
-  function ask(msg) {
+  function ask(msg, wait = 8000) {
     return new Promise((ok) => {
       if (!online()) return ok({ error: 'We lost touch with the box office. Please see a seller.' });
       const id = ++seq;
-      const t = setTimeout(() => { waiting.delete(id); ok({ error: 'That took too long. Please try again.' }); }, 8000);
+      const t = setTimeout(() => { waiting.delete(id); ok({ error: 'That took too long. Please try again.' }); }, wait);
       waiting.set(id, (r) => { clearTimeout(t); waiting.delete(id); ok(r); });
       host.write({ id, ...msg });
     });
@@ -69,7 +76,7 @@ module.exports = function relay() {
         if (from !== hostId) return json(res, 423, {});
         const b = await body(req, 4e6);
         if (p === '/relay/state') {
-          seen = Date.now(); last = { view: b.view, phones: b.phones || {}, token: b.token };
+          seen = Date.now(); last = { view: b.view, phones: b.phones || {}, token: b.token, team: b.team || '', staff: b.staff || null, devices: b.devices || {} };
           if (b.backup) dirty = JSON.stringify(b.backup);
           push(); return json(res, 200, { ok: true });
         }
@@ -104,6 +111,31 @@ module.exports = function relay() {
       if (VIEW && (m = p.match(/^\/m\/([^/]+)(\/events)?$/)) && safeEq(m[1], VIEW)) {
         if (!m[2]) return page(res, 'pick.html', { MODE: 'view' });
         const c = sse(req, res, () => phones.delete(c)); c.viewer = true; phones.add(c); c.write(view()); return;
+      }
+      // ── team members working over the internet ──
+      if ((m = p.match(/^\/team\/([a-f0-9]{32})$/))) {
+        if (!online() || !last || !last.team || !safeEq(m[1], last.team)) return send(res, 404, '<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/app.css"><div class="full"><h1>This team link is not on right now</h1><p>Ask the manager to turn it on and make sure the theater laptop is running.</p></div>');
+        const safe = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+        return send(res, 200, '<!doctype html><meta http-equiv="refresh" content="0;url=/manage"><a href="/manage">Continue</a>', undefined, { 'set-cookie': 'team=' + m[1] + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800' + safe });
+      }
+      if (/^\/(login|manage|sell|kiosk|sold\.csv|api\/\w+|print\/\w+)$/.test(p)) {
+        if (!teamOk(req)) return p.startsWith('/api/') ? json(res, 403, { error: 'This team link is off. Ask the manager for a new one.' }) : send(res, 403, '<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/app.css"><div class="full"><h1>Please open your team link again</h1><p>If it does not work, ask the manager for a new one.</p></div>');
+        const cookie = ((req.headers.cookie || '').match(/(?:^|;\s*)(rs=[\w.-]+)/) || [, ''])[1];
+        if (p === '/api/events') {
+          const { role } = await ask({ whois: cookie });
+          if (!role || staff.size > 60) return json(res, 403, { error: 'Please sign in again.' });
+          const c = sse(req, res, () => staff.delete(c));
+          c.role = role === 'kiosk' ? 'seller' : role; c.kiosk = role === 'kiosk'; c.sid = u.searchParams.get('sid') || ''; c.team = last.team; staff.add(c);
+          return tellStaff(c);
+        }
+        const ip = String(req.headers['cf-connecting-ip'] || req.socket.remoteAddress);
+        if (tooFast('t' + ip, 120)) return json(res, 429, { error: 'Slow down a moment.' });
+        const post = req.method === 'POST';
+        const r = await ask({ http: { method: req.method, path: p, cookie, ip, type: post ? 'application/json' : '', body: post ? JSON.stringify(await body(req, 20000)) : '' } }, 45000);
+        if (r.error) return json(res, 503, r);
+        const h = { ...r.headers }; if (h['set-cookie'] && req.headers['x-forwarded-proto'] === 'https') h['set-cookie'] += '; Secure';
+        const type = h['content-type'] || 'text/html'; delete h['content-type'];
+        return send(res, r.status, r.body, type, h);
       }
       return staticFile(res, p);
     } catch (e) { if (!res.headersSent) json(res, e.code === 413 ? 413 : 400, { error: 'Bad request.' }); }

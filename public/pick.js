@@ -19,7 +19,7 @@
   }
   small.addEventListener('change', frame);
   $('floors').onclick = (e) => { if (e.target.dataset.f) { floor = e.target.dataset.f; frame(); } };
-  $('sides').onclick = (e) => { if (e.target.dataset.s) { side = e.target.dataset.s; frame(); } };
+  $('sides').onclick = (e) => { if (e.target.dataset.s) { side = e.target.dataset.s; frame(); draw(); } };
   addEventListener('pointerdown', () => { touched = Date.now(); });
 
   const opUrl = kiosk ? '/api/op' : base + '/op';
@@ -37,6 +37,8 @@
     return m;
   };
   async function tap(s, st) {
+    // In the full chart on a phone the seats are too small to hit, so a tap opens that section.
+    if (small.matches && side === 'A') { side = s.side; frame(); draw(); $(floor).scrollTop = Math.max(0, (s.y - 60) * 1.5); return; }
     if (look || !usable() || pend.has(s.id)) return;
     if (st !== 'open' && st !== 'mine') return toast(st === 'hold' ? 'Someone is holding that seat.' : 'That seat is taken.');
     const on = st === 'open';
@@ -71,6 +73,7 @@
       const n = (c) => [...d.map].filter((x) => x === c).length;
       $('ph').textContent = n('.') + ' seats open'; $('hint').textContent = `${n('s')} walk-in, ${n('o')} online, ${n('h')} on hold, ${n('b')} blocked`; $('done').hidden = true; return;
     }
+    $('zoomtip').hidden = !(small.matches && side === 'A');
     $('hint').textContent = 'Green seats are open. Tap a blue seat to let it go.';
     const list = [...mine];
     $('ph').textContent = list.length ? list.length + (list.length > 1 ? ' seats' : ' seat') : 'Tap the seats you want';

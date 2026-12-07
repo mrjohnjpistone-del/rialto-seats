@@ -30,6 +30,7 @@ function startHost() {
   const pin = () => String(crypto.randomInt(100000, 1000000));
   if (!eng.s.auth) eng.s.auth = { seller: pin(), manager: pin(), secret: crypto.randomBytes(32).toString('hex'), boot: crypto.randomBytes(16).toString('hex') };
   const A = () => eng.s.auth;
+  if (!A().team) A().team = crypto.randomBytes(16).toString('hex');
   if (!A().host) A().host = crypto.randomBytes(8).toString('hex');
   const nap = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
   function writeFile(text) {
@@ -73,6 +74,7 @@ function startHost() {
       do {
         again = false;
         const o = { view: eng.publicView(), phones: eng.phonesView(), token: eng.show && eng.show.token };
+        if (eng.s.remote) { o.team = A().team; o.staff = { seller: viewFor({ role: 'seller' }), manager: viewFor({ role: 'manager' }) }; o.devices = eng.devicesView(); }
         if (Date.now() - backupAt > 20e3) { backupAt = Date.now(); const { auth, ...rest } = eng.s; o.backup = rest; }
         await post('/relay/state', o);
       } while (again);
@@ -103,7 +105,23 @@ function startHost() {
       await new Promise((ok) => setTimeout(ok, 3000));
     }
   }
+  // A team member somewhere else: the online page passes their request here and it goes through the same sign-in.
+  const TUNNEL = crypto.randomBytes(16).toString('hex'), REMOTE_OK = /^\/(login|manage|sell|kiosk|sold\.csv|api\/(login|op|sync|arts|setup)|print\/(list|sign))$/;
+  async function fromTeam(m) {
+    let result = { status: 403, body: '{"error":"Remote access is off."}', headers: { 'content-type': 'application/json' } };
+    try {
+      if (eng.s.remote && REMOTE_OK.test(m.http.path)) {
+        const r = await fetch('http://127.0.0.1:' + PORT + m.http.path, { method: m.http.method === 'POST' ? 'POST' : 'GET', body: m.http.method === 'POST' ? m.http.body : undefined, redirect: 'manual', signal: AbortSignal.timeout(40e3), headers: { cookie: m.http.cookie || '', 'content-type': m.http.type || 'text/plain', 'x-tunnel': TUNNEL, 'x-from': String(m.http.ip) } });
+        const headers = {}; for (const h of ['content-type', 'location', 'content-disposition']) if (r.headers.get(h)) headers[h] = r.headers.get(h);
+        if (r.headers.getSetCookie()[0]) headers['set-cookie'] = r.headers.getSetCookie()[0];
+        result = { status: r.status, headers, body: await r.text() };
+      }
+    } catch { result = { status: 502, body: '{"error":"The theater laptop did not answer."}', headers: { 'content-type': 'application/json' } }; }
+    post('/relay/reply', { id: m.id, result }).catch(() => {});
+  }
   function fromPhone(m) {
+    if (m.http) return fromTeam(m);
+    if (m.whois !== undefined) { const w = eng.s.remote && who({ headers: { cookie: m.whois } }); post('/relay/reply', { id: m.id, result: { role: w ? w.role : null } }).catch(() => {}); return; }
     let result;
     try {
       if (!eng.show || m.token !== eng.show.token) throw new Refuse('This code is from an earlier show.');
@@ -132,15 +150,16 @@ function startHost() {
   setInterval(() => { const s = eng.show; if (s && s.arts && !/have closed/.test(s.syncNote)) sync('timer'); }, 3 * 60e3).unref();
 
   // ── sign-in ──
-  const sign = (t) => crypto.createHmac('sha256', A().secret).update(t).digest('hex');
+  // The code is part of the signature, so changing a code signs out everyone who used it.
+  const sign = (t, role) => crypto.createHmac('sha256', A().secret + (role === 'manager' ? A().manager : A().seller)).update(t).digest('hex');
   function cookie(role, station) {
     const t = Buffer.from(JSON.stringify({ role, station, exp: Date.now() + 20 * 3600e3 })).toString('base64url');
-    return { 'set-cookie': 'rs=' + t + '.' + sign(t) + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=72000' };
+    return { 'set-cookie': 'rs=' + t + '.' + sign(t, role) + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=72000' };
   }
   function who(req) {
     const m = (req.headers.cookie || '').match(/(?:^|;\s*)rs=([\w-]+)\.([a-f0-9]+)/);
-    if (!m || !safeEq(sign(m[1]), m[2])) return null;
-    try { const w = JSON.parse(Buffer.from(m[1], 'base64url')); return w.exp > Date.now() ? w : null; } catch { return null; }
+    if (!m) return null;
+    try { const w = JSON.parse(Buffer.from(m[1], 'base64url')); return Object.hasOwn(RANK, w.role) && safeEq(sign(m[1], w.role), m[2]) && w.exp > Date.now() ? w : null; } catch { return null; }
   }
   const fails = new Map();
   const RANK = { kiosk: 1, seller: 2, manager: 3 };
@@ -165,6 +184,8 @@ function startHost() {
     open: [3, (b) => { eng.need().open = Boolean(b.on); log((b.on ? 'OPENED ' : 'CLOSED ') + eng.show.title + ' ' + eng.show.when); }],
     phone: [3, (b) => { eng.need().phone = Boolean(b.on); }],
     balcony: [3, (b) => { eng.setBalcony(b.on); log('BALCONY ' + (b.on ? 'opened' : 'closed')); }],
+    team: [3, (b, w) => { eng.s.remote = Boolean(b.on); log('TEAM LINK ' + (b.on ? 'on' : 'off') + ' by ' + w.station); }],
+    newTeam: [3, () => { A().team = crypto.randomBytes(16).toString('hex'); }],
     newCode: [3, (b) => { if (b.which !== 'seller' && b.which !== 'manager') throw new Refuse('?'); A()[b.which] = pin(); }],
   };
 
@@ -183,7 +204,9 @@ function startHost() {
       if (p === '/') return w ? go(home[w.role]) : page(res, 'login.html', { BACK: '' });
       if (p === '/login') return page(res, 'login.html', { BACK: w ? `<a class="back" href="${home[w.role]}">&#9664; Back</a>` : '' });
       if (p === '/api/login' && req.method === 'POST') {
-        const b = await body(req), ip = req.socket.remoteAddress, f = fails.get(ip);
+        const far = req.headers['x-tunnel'] === TUNNEL, b = await body(req), ip = far ? 'far ' + req.headers['x-from'] : req.socket.remoteAddress, f = fails.get(ip);
+        const g = fails.get('far'); if (far && g && g.n >= 30 && Date.now() - g.t < 15 * 60e3) return json(res, 429, { error: 'Too many wrong codes. Wait 15 minutes.' });
+        if (far && !safeEq(b.pin, A().manager) && !safeEq(b.pin, A().seller)) fails.set('far', { n: (g && Date.now() - g.t < 15 * 60e3 ? g.n : 0) + 1, t: Date.now() });
         if (f && f.n >= 8 && Date.now() - f.t < 5 * 60e3) return json(res, 429, { error: 'Too many tries. Wait 5 minutes.' });
         const role = safeEq(b.pin, A().manager) ? 'manager' : safeEq(b.pin, A().seller) ? 'seller' : null;
         if (!role) { fails.set(ip, { n: (f && Date.now() - f.t < 5 * 60e3 ? f.n : 0) + 1, t: Date.now() }); return json(res, 401, { error: 'That code is not right.' }); }
@@ -204,14 +227,14 @@ function startHost() {
         const b = await body(req), op = Object.hasOwn(OPS, b.op) && OPS[b.op];
         if (!op || rank < op[0]) return json(res, 403, { error: 'Please sign in again.' });
         const c = { role: w.role, sid: String(b.sid || '') };
-        try { act(() => op[1](b, w)); if ((b.op === 'open' && b.on) || b.op === 'addShow' || b.op === 'pickShow') sync('open'); return json(res, 200, viewFor(c)); }
+        try { act(() => op[1](b, w)); if ((b.op === 'open' && b.on) || b.op === 'addShow' || b.op === 'pickShow') sync('open'); if (b.op === 'team') relaySoon(); return json(res, 200, viewFor(c), b.op === 'newCode' ? cookie(w.role, w.station) : {}); }
         catch (e) { if (!(e instanceof Refuse)) { console.error(e); return json(res, 500, { error: 'The laptop could not save that. Nothing was changed.' }); } return json(res, 409, { error: e.message, ...viewFor(c) }); }
       }
       if (rank >= 3) {
         if (p === '/api/sync' && req.method === 'POST') { await sync('ask'); return json(res, 200, { note: eng.show && eng.show.syncNote }); }
         if (p === '/api/arts') { try { return json(res, 200, await arts.listShows()); } catch (e) { return json(res, 502, { error: 'Could not reach the ticket site.' }); } }
         if (p === '/api/setup') {
-          return json(res, 200, { seller: A().seller, manager: A().manager, view: RELAY && VIEWKEY ? RELAY + '/m/' + VIEWKEY : '', addrs: addrs().map((a) => ({ url: 'http://' + a + ':' + PORT, qr: qr('http://' + a + ':' + PORT) })) });
+          return json(res, 200, { seller: A().seller, manager: A().manager, remote: Boolean(eng.s.remote), team: RELAY ? RELAY + '/team/' + A().team : '', view: RELAY && VIEWKEY ? RELAY + '/m/' + VIEWKEY : '', addrs: addrs().map((a) => ({ url: 'http://' + a + ':' + PORT, qr: qr('http://' + a + ':' + PORT) })) });
         }
         const sh = eng.show;
         if (p === '/print/sign') {
