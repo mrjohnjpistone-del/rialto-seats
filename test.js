@@ -66,6 +66,8 @@ function engine() {
   await Promise.all(Array.from({ length: 12 }, async (_, w) => { for (let i = 0; i < 45; i++) { const s = sid(), seat = ids[Math.floor(Math.random() * 388)], ck = [B, C][w % 2]; if ((await op({ op: 'want', sid: s, seat, on: true }, ck)).error) continue; if ((await op({ op: 'sellNow', sid: s }, ck)).error) continue; deals++; if (won.has(seat)) dup++; won.set(seat, 1); } }));
   t('random rush: no double sale', dup === 0 && deals > 50); console.log('  rush: ' + deals + ' sales, ' + dup + ' doubles');
 
+  const d2 = fs.mkdtempSync(path.join(os.tmpdir(), 'rseats2-')), h2 = run({ MODE: '', PORT: 18194, DATA_DIR: d2, RELAY_URL: 'http://127.0.0.1:' + RP, RELAY_KEY: KEY }); await up('http://127.0.0.1:18194'); await nap(1500); t('second laptop turned away', con.last().relay.up && (await pop({ op: 'want', sid: sid(), seat: 'C7', on: true })).map[at('C7')] === 's'); h2.kill();
+
   // internet goes out
   r.kill(); await nap(1500); const ns = sid(), free = ids.find((x) => !won.has(x) && !['C7', 'C8', 'H10'].includes(x));
   await op({ op: 'want', sid: ns, seat: free, on: true }, K); t('kiosk works offline', (await op({ op: 'confirm', sid: ns }, K)).me.status === 'held'); await nap(200); t('concessions live offline', con.last().map[at(free)] === 'h'); t('screens say phones off', con.last().relay.up === false);

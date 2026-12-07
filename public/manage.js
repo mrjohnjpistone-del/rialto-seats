@@ -13,7 +13,7 @@
     const t = st.syncedAt && new Date(st.syncedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     $('sync').textContent = !s ? '' : !st.arts ? 'This show is not linked to the ticket site.' : (t ? 'Copied at ' + t + '. ' : '') + (st.syncNote || (t ? '' : 'Copying…'));
     $('sync').className = 'status ' + (t && !/Could not/.test(st.syncNote) ? 'good' : 'bad'); $('syncnow').hidden = !st.arts;
-    $('relay').textContent = !d.relay.set ? 'The phone page is not set up on this laptop.' : d.relay.up ? 'Phones are connected.' : 'No internet: phones are off. Kiosk and sellers still work.';
+    $('relay').textContent = !d.relay.set ? 'The phone page is not set up on this laptop.' : d.relay.up ? 'Phones are connected.' : d.relay.other ? 'Another laptop is already running Rialto Seats. Close it there first.' : 'No internet: phones are off. Kiosk and sellers still work.';
     $('relay').className = 'status ' + (d.relay.up ? 'good' : 'bad');
     $('phone').hidden = $('newqr').hidden = !s; $('phone').textContent = s && s.phone ? 'Turn phones off' : 'Turn phones on';
   }

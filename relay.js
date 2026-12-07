@@ -9,9 +9,9 @@ module.exports = function relay() {
   const { BACKUP_URL, BACKUP_KEY } = process.env;
   if (KEY.length < 24) { console.error('RELAY_KEY is missing.'); process.exit(1); }
 
-  let host = null, last = null, seen = 0, seq = 0;
+  let host = null, hostId = '', last = null, seen = 0, seq = 0;
   const waiting = new Map(), phones = new Set(), rate = new Map();
-  const online = () => Boolean(host && Date.now() - seen < 60e3);
+  const online = () => Boolean(host && Date.now() - seen < 50e3);
 
   function view(sid) {
     if (!last) return { offline: true };
@@ -56,12 +56,17 @@ module.exports = function relay() {
 
       if (p.startsWith('/relay/')) {
         if (!safeEq(req.headers['x-relay-key'] || '', KEY)) return json(res, 401, { error: 'no' });
+        const from = String(req.headers['x-host'] || '');
+        // Only one laptop may run the show. A second one is turned away while the first is alive.
+        if (hostId && hostId !== from && online()) return json(res, 423, { error: 'another laptop' });
         if (p === '/relay/stream') {
           if (host) host.end();
+          hostId = from;
           const h = sse(req, res, () => { if (host === h) { host = null; push(); } });
           host = h; seen = Date.now();
           return;
         }
+        if (from !== hostId) return json(res, 423, {});
         const b = await body(req, 4e6);
         if (p === '/relay/state') {
           seen = Date.now(); last = { view: b.view, phones: b.phones || {}, token: b.token };

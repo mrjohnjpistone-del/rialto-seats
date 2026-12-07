@@ -30,6 +30,7 @@ function startHost() {
   const pin = () => String(crypto.randomInt(100000, 1000000));
   if (!eng.s.auth) eng.s.auth = { seller: pin(), manager: pin(), secret: crypto.randomBytes(32).toString('hex'), boot: crypto.randomBytes(16).toString('hex') };
   const A = () => eng.s.auth;
+  if (!A().host) A().host = crypto.randomBytes(8).toString('hex');
   const nap = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
   function writeFile(text) {
     const tmp = FILE + '.tmp', fd = fs.openSync(tmp, 'w');
@@ -53,7 +54,7 @@ function startHost() {
   const clients = new Set();
   function viewFor(c) {
     const v = { ...eng.publicView(), me: eng.me(c.sid) };
-    if (c.role !== 'kiosk') { v.staff = eng.staffView(); v.relay = { set: Boolean(RELAY), up: relayUp }; }
+    if (c.role !== 'kiosk') { v.staff = eng.staffView(); v.relay = { set: Boolean(RELAY), up: relayUp, other: relayOther }; }
     if (c.role === 'manager') v.shows = Object.values(eng.s.shows).map((s) => ({ id: s.id, title: s.title, when: s.when, practice: s.practice })).reverse();
     return v;
   }
@@ -61,8 +62,8 @@ function startHost() {
   setInterval(() => { try { act(() => eng.tick()); } catch (e) { console.error(e.message); } }, 1000).unref();
 
   // ── line out to the online page ──
-  let relayUp = false, backupAt = 0, timer = null;
-  const post = (p, o) => fetch(RELAY + p, { method: 'POST', body: JSON.stringify(o), signal: AbortSignal.timeout(15e3), headers: { 'content-type': 'application/json', 'x-relay-key': RKEY } });
+  let relayUp = false, relayOther = false, backupAt = 0, timer = null;
+  const post = (p, o) => fetch(RELAY + p, { method: 'POST', body: JSON.stringify(o), signal: AbortSignal.timeout(15e3), headers: { 'content-type': 'application/json', 'x-relay-key': RKEY, 'x-host': A().host } });
   let pushing = false, again = false;
   async function relayState() {
     if (!RELAY) return;
@@ -85,7 +86,8 @@ function startHost() {
       const pet = (ms) => { clearTimeout(dog); dog = setTimeout(() => ac.abort(), ms); };
       try {
         pet(90e3); // the free online service may need a minute to wake up
-        const r = await fetch(RELAY + '/relay/stream', { signal: ac.signal, headers: { 'x-relay-key': RKEY } });
+        const r = await fetch(RELAY + '/relay/stream', { signal: ac.signal, headers: { 'x-relay-key': RKEY, 'x-host': A().host } });
+        relayOther = r.status === 423;
         if (!r.ok) throw new Error('online page answered ' + r.status);
         await relayState(); setUp(true);
         let buf = ''; const dec = new TextDecoder();
@@ -167,6 +169,9 @@ function startHost() {
   };
 
   const STYLE = '<style>@page{margin:.6in}body{font:15px/1.4 Arial,sans-serif;color:#111;margin:24px}h1{margin:0 0 4px}table{border-collapse:collapse;width:100%;margin-top:14px}td,th{border:1px solid #999;padding:5px 8px;text-align:left}@media print{button{display:none}}</style>';
+  // Keep a Windows laptop from falling asleep while this is running.
+  if (process.platform === 'win32' && process.env.KEEP_AWAKE) require('child_process').spawn('powershell', ['-NoProfile', '-Command',
+    `Add-Type -Name P -Namespace W -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'; [void][W.P]::SetThreadExecutionState(2147483651); Wait-Process -Id ${process.pid}`], { stdio: 'ignore', windowsHide: true }).on('error', () => {});
   const server = http.createServer(async (req, res) => {
     const u = new URL(req.url, 'http://x'), p = u.pathname, w = who(req), rank = w ? RANK[w.role] : 0;
     const home = { kiosk: '/kiosk', seller: '/sell', manager: '/manage' };
