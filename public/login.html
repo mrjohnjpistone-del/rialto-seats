@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in | Rialto seats</title><link rel="stylesheet" href="/app.css"></head>
+<body><header class="bar"><img src="/logo.png" alt="Rialto"><h1 class="deco">Walk-in seats</h1></header>
+<main style="max-width:420px;margin:30px auto;padding:0 18px"><form class="panel" id="f">
+<label>This device is at<select id="st" style="margin-top:6px"><option>Box Office</option><option>Concessions</option><option value="Kiosk">Customer kiosk</option><option>Other</option></select></label>
+<label>Code<input id="pin" inputmode="numeric" autocomplete="off" maxlength="6" required style="margin-top:6px;font-size:26px;letter-spacing:6px"></label>
+<div id="err" role="alert" class="status bad"></div><button class="go big">Start</button></form></main>
+<script>
+f.onsubmit=async e=>{e.preventDefault();err.textContent='';try{const r=await(await fetch('/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pin:pin.value.trim(),station:st.value})})).json();if(r.to)location=r.to;else{err.textContent=r.error;pin.value=''}}catch{err.textContent='Cannot reach the theater laptop.'}}
+</script></body></html>

@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Pick your seats | The Rialto</title><link rel="stylesheet" href="/app.css"></head>
+<body data-mode="{{MODE}}">
+<div id="lost" role="alert" hidden></div>
+<div class="pick">
+  <header class="bar"><img src="/logo.png" alt="Rialto Community Arts Center"><div class="grow"><h1 class="deco" id="title">The Rialto</h1><div class="sub" id="when"></div></div></header>
+  <main>
+    <section class="left">
+      <div class="tabs" id="floors"><button data-f="O" aria-pressed="true">Orchestra</button><button data-f="B" aria-pressed="false">Balcony</button></div>
+      <div class="tabs sides" id="sides"><button data-s="L">Left</button><button data-s="C">Center</button><button data-s="R">Right</button></div>
+      <div class="stagebox" id="O"></div><div class="stagebox" id="B" hidden></div>
+      <div class="key"><span><i class="k-open"></i>Open</span><span><i class="k-mine"></i>Yours</span><span><i class="k-hold"></i>On hold</span><span><i class="k-taken">✕</i>Taken</span></div>
+    </section>
+    <aside id="panel">
+      <h2 id="ph">Tap the seats you want</h2>
+      <p class="note hint" id="hint">Green seats are open. Tap a blue seat to let it go.</p>
+      <div class="chips" id="chips"></div>
+      <div class="btns push"><button class="go" id="done" disabled>Get these seats</button><button class="line" id="over" hidden>Start over</button></div>
+    </aside>
+  </main>
+</div>
+<div class="full" id="full" hidden aria-live="polite"></div>
+<div id="toast" role="status"></div>
+<script src="/layout.js"></script><script src="/map.js"></script><script src="/pick.js"></script>
+</body></html>
