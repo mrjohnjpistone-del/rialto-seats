@@ -122,7 +122,7 @@ module.exports = function relay() {
         const safe = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
         return send(res, 200, '<!doctype html><meta http-equiv="refresh" content="0;url=/manage"><a href="/manage">Continue</a>', undefined, { 'set-cookie': 'team=' + last.team + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800' + safe });
       }
-      if (/^\/(login|manage|sell|kiosk|sold\.csv|api\/\w+|print\/\w+)$/.test(p)) {
+      if (/^\/(login|logout|manage|sell|kiosk|sold\.csv|api\/\w+|print\/\w+)$/.test(p)) {
         if (!teamOk(req)) return p.startsWith('/api/') ? json(res, 403, { error: 'This team link is off. Ask the manager for a new one.' }) : send(res, 403, '<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/app.css"><div class="full"><h1>Please open your team link again</h1><p>If it does not work, ask the manager for a new one.</p></div>');
         const cookie = ((req.headers.cookie || '').match(/(?:^|;\s*)(rs=[\w.-]+)/) || [, ''])[1];
         if (p === '/api/events') {

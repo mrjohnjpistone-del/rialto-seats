@@ -108,7 +108,7 @@ function startHost() {
     }
   }
   // A team member somewhere else: the online page passes their request here and it goes through the same sign-in.
-  const TUNNEL = crypto.randomBytes(16).toString('hex'), REMOTE_OK = /^\/(login|manage|sell|kiosk|sold\.csv|api\/(login|op|sync|arts|setup)|print\/(list|sign))$/;
+  const TUNNEL = crypto.randomBytes(16).toString('hex'), REMOTE_OK = /^\/(login|logout|manage|sell|kiosk|sold\.csv|api\/(login|op|sync|arts|setup)|print\/(list|sign))$/;
   async function fromTeam(m) {
     let result = { status: 403, body: '{"error":"Remote access is off."}', headers: { 'content-type': 'application/json' } };
     try {
@@ -204,6 +204,7 @@ function startHost() {
       if (p === '/health') return json(res, 200, { ok: true, app: 'rialto-seats' });
       if (p === '/start') { if (!safeEq(u.searchParams.get('k') || '', A().boot)) return go('/'); return go('/manage', cookie('manager', 'Manager laptop')); }
       if (p === '/') return w ? go(home[w.role]) : page(res, 'login.html', { BACK: '' });
+      if (p === '/logout') return go('/login', { 'set-cookie': 'rs=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0' });
       if (p === '/login') return page(res, 'login.html', { BACK: w ? `<a class="back" href="${home[w.role]}">&#9664; Back</a>` : '' });
       if (p === '/api/login' && req.method === 'POST') {
         const far = req.headers['x-tunnel'] === TUNNEL, b = await body(req), ip = far ? 'far ' + req.headers['x-from'] : req.socket.remoteAddress, f = fails.get(ip);
